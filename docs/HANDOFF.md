@@ -1,5 +1,20 @@
 # Handoff
 
+## Current checkpoint (2026-08-23)
+
+- PR #44 `feat/deploy-cloudflare` → `main` đã merge tại commit
+  `1b3ffc0b161a1fbb009ad7b8ddc88c3e3549910f`.
+- CI đã đạt ở Python 3.10, Python 3.12 và frontend; GitHub không còn review,
+  line-comment hoặc issue-comment thread cho PR này.
+- Không có code tồn đọng từ review PR; checkpoint này chỉ cập nhật hai file
+  tracking để phiên Codex sau khôi phục đúng trạng thái.
+- READY task tiếp theo: `DATA-31-QUALITY-RECOVERY-R8` — cần owner/product/HR
+  chốt semantics cho Contract có cả `professional_title` và `role_title`.
+  ADR-0007 hiện quy định `job_title` ưu tiên `role_title`; không đổi parser,
+  Ground Truth hay mở CAM-001 trước khi có quyết định mới.
+- Lệnh khôi phục phiên sau: `git fetch origin --prune` rồi
+  `git status --short --branch`.
+
 ## Current checkpoint (2026-08-21)
 
 - Reference branch: `main` / `3c48ac2`; active maintenance branch:
