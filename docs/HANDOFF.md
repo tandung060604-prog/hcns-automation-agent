@@ -1,5 +1,22 @@
 # Handoff
 
+## Current checkpoint (2026-08-23)
+
+- PR #44 `feat/deploy-cloudflare` → `main` đã merge tại commit
+  `1b3ffc0b161a1fbb009ad7b8ddc88c3e3549910f`.
+- CI đã đạt ở Python 3.10, Python 3.12 và frontend; GitHub không còn review,
+  line-comment hoặc issue-comment thread cho PR này.
+- Không có code tồn đọng từ review PR; checkpoint này chỉ cập nhật tracking
+  docs để phiên Codex sau khôi phục đúng trạng thái.
+- R8 đã được xử lý theo quyết định A: `job_title` tiếp tục ưu tiên
+  `role_title` cho HR/Camunda; `professional_title` và `role_title` giữ riêng
+  để HR đối chiếu. Không đổi parser, Ground Truth hay thêm ngoại lệ theo tài liệu.
+- R8 chỉ thay đổi trạng thái/quyết định docs; DATA-31 vẫn `104/109` strict,
+  `108/109` accepted và CAM-001 vẫn blocked theo quality gate.
+- Bước kế tiếp: chọn P0 task tiếp theo trong backlog; không tự mở CAM-001.
+- Lệnh khôi phục phiên sau: `git fetch origin --prune` rồi
+  `git status --short --branch`.
+
 ## Current checkpoint (2026-08-21)
 
 - Reference branch: `main` / `3c48ac2`; active maintenance branch:

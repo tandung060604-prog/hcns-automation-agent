@@ -251,8 +251,21 @@ Evidence: private `D:\document_ai_hr_dataset\.reviews\DATA-31\` artifacts
 version governance, compile, diff-check and LongRun state passed. No commit,
 push or PR.
 
-Next READY task: `DATA-31-QUALITY-RECOVERY-R8`, Product/HR decision for the
-remaining dual-title Ground Truth boundary.
+R8 was resolved in the 2026-08-23 checkpoint below; the quality gate and
+CAM-001 hold remain unchanged.
+
+## DATA-31-QUALITY-RECOVERY-R8 — DONE / QUALITY HOLD (2026-08-23)
+
+Product/HR decision A is recorded: keep `job_title` role-first for HR/Camunda
+downstream, preserve `professional_title` and `role_title` as separate
+additive Contract fields, and treat the remaining sealed Ground Truth
+professional-title match as a product-boundary/manual-review case. Do not
+rewrite Ground Truth or add a document-specific parser exception.
+
+The existing parser `structured-hr/family-layout/2.2.8` and title-policy tests
+already implement this decision. No runtime code, OCR policy or private
+evidence changed in R8. DATA-31 remains `104/109` strict and `108/109`
+accepted; CAM-001 stays blocked until its independent quality gates pass.
 
 ## DATA-31-QUALITY-RECOVERY-R6 — DONE / QUALITY HOLD (2026-08-21)
 
@@ -473,7 +486,7 @@ promotion or evaluate-once change is allowed. Aggregate-only artifact:
 | DATA-31-QUALITY-RECOVERY-R5 | DONE / QUALITY HOLD | General CV multi-line objective recovery; private replay 93/109 strict, 101/109 accepted, no regression | DATA-31-QUALITY-RECOVERY-R4 | P0 |
 | DATA-31-QUALITY-RECOVERY-R6 | DONE / QUALITY HOLD | Apply approved semantic/layout boundaries and one independently verified private GT correction; replay 100/109 strict, 105/109 accepted | DATA-31-QUALITY-RECOVERY-R5 | P0 |
 | DATA-31-QUALITY-RECOVERY-R7 | DONE / QUALITY HOLD | Add role-first/professional-title fallback and preserve unlabelled CV skill prefixes; replay 104/109 strict and 108/109 accepted | DATA-31-QUALITY-RECOVERY-R6 | P0 |
-| DATA-31-QUALITY-RECOVERY-R8 | READY | Resolve the remaining dual-title Contract Ground Truth boundary before CAM-001 | DATA-31-QUALITY-RECOVERY-R7 | P0 |
+| DATA-31-QUALITY-RECOVERY-R8 | DONE / QUALITY HOLD | Keep `job_title` role-first; preserve both title fields and classify the remaining dual-title Ground Truth mismatch as a product boundary/manual review | DATA-31-QUALITY-RECOVERY-R7 | P0 |
 | LONGRUN-MAINT-001 | DONE | Chốt checkpoint, archive evidence cũ và kiểm tra nhất quán state/handoff | Current branch state | P1 |
 | OCR-HO-V2-011 | REVIEW | Deterministic address ROI replay failed exact-improvement/DER gate; keep shadow-only and restore secondary recognizer runtime before next replay | OCR-HO-V2-009 | P0 |
 | OCR-HO-V2-012 | REVIEW | Restored full secondary recognizers; v11.9.1 passes development gate but remains shadow-only pending explicit promotion decision | OCR-HO-V2-011 | P0 |
