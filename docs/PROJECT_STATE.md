@@ -1,8 +1,8 @@
 # Project State
 
 Current milestone: PR #44 Cloudflare/MVP đã merge vào `main`
-Checkpoint task: `PR-044-POST-MERGE-REVIEW`
-Next action: `DATA-31-QUALITY-RECOVERY-R8` — chốt nghĩa nghiệp vụ cho Contract có đồng thời `professional_title` và `role_title`
+Checkpoint task: `DATA-31-QUALITY-RECOVERY-R8`
+Next action: giữ CAM-001 blocked theo quality gate; chọn P0 task kế tiếp sau khi review backlog
 Archive: `docs/archive/PROJECT_STATE_HISTORY_2026-08-20.md`
 
 Repository:
@@ -27,5 +27,6 @@ Repository:
 ## Residual / notes
 
 - DATA-31 gate still HOLD vs `105/109` strict on main quality track.
-- R8 cần quyết định rõ: `job_title` tiếp tục ưu tiên `role_title` cho downstream, hay chuyển sang `professional_title` khi cả hai cùng có; chưa sửa parser/Ground Truth trước quyết định.
+- R8 decision A đã ghi nhận: `job_title` tiếp tục ưu tiên `role_title` cho downstream; `professional_title` và `role_title` giữ additive để HR đối chiếu. Không sửa parser/Ground Truth theo tài liệu cụ thể.
+- DATA-31 gate vẫn HOLD ở `104/109` strict và `108/109` accepted; CAM-001 chưa được mở.
 - Formal Camunda promotion and real HRIS remain out of scope.

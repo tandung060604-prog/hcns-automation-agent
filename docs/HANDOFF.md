@@ -6,12 +6,14 @@
   `1b3ffc0b161a1fbb009ad7b8ddc88c3e3549910f`.
 - CI đã đạt ở Python 3.10, Python 3.12 và frontend; GitHub không còn review,
   line-comment hoặc issue-comment thread cho PR này.
-- Không có code tồn đọng từ review PR; checkpoint này chỉ cập nhật hai file
-  tracking để phiên Codex sau khôi phục đúng trạng thái.
-- READY task tiếp theo: `DATA-31-QUALITY-RECOVERY-R8` — cần owner/product/HR
-  chốt semantics cho Contract có cả `professional_title` và `role_title`.
-  ADR-0007 hiện quy định `job_title` ưu tiên `role_title`; không đổi parser,
-  Ground Truth hay mở CAM-001 trước khi có quyết định mới.
+- Không có code tồn đọng từ review PR; checkpoint này chỉ cập nhật tracking
+  docs để phiên Codex sau khôi phục đúng trạng thái.
+- R8 đã được xử lý theo quyết định A: `job_title` tiếp tục ưu tiên
+  `role_title` cho HR/Camunda; `professional_title` và `role_title` giữ riêng
+  để HR đối chiếu. Không đổi parser, Ground Truth hay thêm ngoại lệ theo tài liệu.
+- R8 chỉ thay đổi trạng thái/quyết định docs; DATA-31 vẫn `104/109` strict,
+  `108/109` accepted và CAM-001 vẫn blocked theo quality gate.
+- Bước kế tiếp: chọn P0 task tiếp theo trong backlog; không tự mở CAM-001.
 - Lệnh khôi phục phiên sau: `git fetch origin --prune` rồi
   `git status --short --branch`.
 
