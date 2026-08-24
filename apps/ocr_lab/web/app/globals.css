@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 :root {
-  --ink: #17211d;
-  --muted: #5f6e66;
+  --ink: #121614;
+  --muted: #3d4743;
   --paper: #f4f7f5;
   --panel: #fbfcfb;
   --line: #d5ddd8;
@@ -2832,8 +2832,8 @@ footer { display: flex; justify-content: space-between; padding: 26px clamp(24px
 
 /* Workspace shell — VinHRIS crimson / gold / paper */
 .workspace-shell {
-  --ws-ink: #191a1c;
-  --ws-muted: #66636a;
+  --ws-ink: #141416;
+  --ws-muted: #434148;
   --ws-line: rgba(25, 26, 28, 0.12);
   --ws-accent: #9f1d2d;
   --ws-accent-deep: #741322;
@@ -2860,10 +2860,29 @@ footer { display: flex; justify-content: space-between; padding: 26px clamp(24px
   color: var(--ws-ink);
 }
 .workspace-shell .workspace-topbar {
-  background: rgba(246, 244, 240, 0.88);
+  background: rgba(246, 244, 240, 0.94);
   border-bottom: 1px solid var(--ws-line);
   box-shadow: none;
   backdrop-filter: blur(18px);
+}
+.workspace-shell .workspace-topbar .brand {
+  color: var(--ws-ink);
+}
+.workspace-shell .workspace-topbar .brand small {
+  margin-left: 8px;
+  padding-left: 9px;
+  border-left: 1px solid var(--ws-line);
+  color: var(--ws-muted);
+  font: 600 11px/1.2 var(--font-mono), monospace;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.workspace-shell .workspace-topbar nav a {
+  color: var(--ws-muted);
+  font-weight: 600;
+}
+.workspace-shell .workspace-topbar nav a:hover {
+  color: var(--ws-accent);
 }
 .workspace-shell .brand-mark {
   border-radius: 10px;
@@ -2877,15 +2896,32 @@ footer { display: flex; justify-content: space-between; padding: 26px clamp(24px
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
+.workspace-shell .workspace-topbar .live {
+  border-radius: 999px;
+  border: 1px solid var(--ws-line);
+  background: rgba(255, 253, 249, 0.95);
+  color: var(--ws-muted);
+  font-weight: 500;
+  box-shadow: none;
+}
+.workspace-shell .workspace-topbar .live.online i {
+  background: var(--ws-accent);
+  box-shadow: 0 0 0 4px rgba(159, 29, 45, 0.12);
+}
 .workspace-shell .live {
   border-radius: 999px;
   border: 1px solid var(--ws-line);
   background: rgba(255, 253, 249, 0.9);
   box-shadow: none;
 }
+.operations-site.workspace-shell {
+  --ops-ink: var(--ws-ink);
+  --ops-muted: var(--ws-muted);
+}
 .workspace-boot {
   padding: 48px clamp(20px, 5vw, 72px);
-  color: var(--ws-muted);
+  color: var(--ws-ink);
+  font-weight: 500;
 }
 
 /* MVP panel — soft console */
@@ -2999,10 +3035,11 @@ footer { display: flex; justify-content: space-between; padding: 26px clamp(24px
   font-weight: 600;
   line-height: 1.35;
   letter-spacing: -0.01em;
+  color: var(--ws-ink);
 }
 .mvp-flow small {
   color: var(--ws-muted);
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.45;
   font-weight: 400;
 }
@@ -3022,6 +3059,7 @@ footer { display: flex; justify-content: space-between; padding: 26px clamp(24px
   letter-spacing: -0.01em;
   line-height: 1.35;
   font-weight: 600;
+  color: var(--ws-ink);
 }
 .mvp-login {
   max-width: 400px;
@@ -3100,7 +3138,7 @@ footer { display: flex; justify-content: space-between; padding: 26px clamp(24px
   color: var(--ws-muted) !important;
   font-family: var(--font-sans), sans-serif !important;
   font-size: 13px !important;
-  font-weight: 500 !important;
+  font-weight: 600 !important;
   line-height: 1.35 !important;
   letter-spacing: 0 !important;
   cursor: pointer;
@@ -3312,11 +3350,12 @@ footer { display: flex; justify-content: space-between; padding: 26px clamp(24px
   line-height: 1.4;
   letter-spacing: -0.01em;
   font-weight: 600;
+  color: var(--ws-ink);
 }
 .mvp-demo-panel .role-review-card > header p {
   margin: 6px 0 0;
   color: var(--ws-muted);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.5;
 }
 .mvp-demo-panel label {
@@ -3324,9 +3363,9 @@ footer { display: flex; justify-content: space-between; padding: 26px clamp(24px
   gap: 8px !important;
   min-width: 0;
   align-content: start;
-  color: var(--ops-ink);
-  font-size: 13px !important;
-  font-weight: 500 !important;
+  color: var(--ws-ink);
+  font-size: 14px !important;
+  font-weight: 600 !important;
   line-height: 1.45 !important;
   letter-spacing: 0 !important;
 }
@@ -3548,8 +3587,14 @@ footer { display: flex; justify-content: space-between; padding: 26px clamp(24px
 .mvp-field-grid > div { display: grid; gap: 3px; }
 .mvp-field-grid small,
 .mvp-meta-label {
-  color: var(--ws-muted, #6b7380);
-  font-size: 12px;
+  color: var(--ws-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+.mvp-field-grid > div strong,
+.mvp-meta-grid > div strong {
+  color: var(--ws-ink);
+  font-weight: 600;
 }
 .mvp-meta-grid {
   display: grid;
@@ -3614,7 +3659,7 @@ footer { display: flex; justify-content: space-between; padding: 26px clamp(24px
   color: #191a1c;
 }
 .mvp-notify-item.is-read {
-  opacity: 0.7;
+  opacity: 0.88;
 }
 .mvp-kind-badge {
   display: inline-flex;
@@ -3655,8 +3700,8 @@ footer { display: flex; justify-content: space-between; padding: 26px clamp(24px
 }
 .mvp-tree-child {
   padding-left: 14px;
-  color: var(--ws-muted, #6b7380);
-  font-size: 13px;
+  color: var(--ws-muted);
+  font-size: 14px;
 }
 
 @media (max-width: 860px) {
