@@ -16,7 +16,7 @@
 ## M2 — Classification and extraction (completed)
 
 - DocumentType classifier độc lập SourceFormat, có confidence/provenance.
-- Template/parser review-first cho CV, IELTS, probation contract, leave, overtime và CCCD mặt trước.
+- Template/parser review-first cho CV, IELTS, probation contract, leave và overtime.
 - Required/conflict/date/sensitivity validation và quality gate.
 - Business JSON 2.0.0; Camunda summary có type/quality/review flag.
 

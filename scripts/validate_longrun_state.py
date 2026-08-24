@@ -70,6 +70,9 @@ def validate(root: Path) -> list[str]:
     next_task = re.search(r"^Next READY task:\s*`?([^`\s]+)", state, re.MULTILINE)
     if not next_task:
         errors.append("PROJECT_STATE.md has no next READY task")
+    elif next_task.group(1) == "NONE":
+        if ready_ids or "There are no READY tasks." not in backlog:
+            errors.append("next READY task is NONE but BACKLOG.md is not closed")
     elif next_task.group(1) not in ready_ids:
         errors.append(f"next READY task {next_task.group(1)} is not READY in BACKLOG.md")
 

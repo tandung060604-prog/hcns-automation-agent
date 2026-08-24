@@ -621,7 +621,7 @@ def build_local_benchmark_summary(handler: type[DashboardHandler]) -> dict[str, 
         "developmentAggregate": development_aggregate,
         "rows": [
             next(row for row in rows if row["key"] == key)
-            for key in ("cv", "contract", "ielts", "cccd-front", "leave", "overtime")
+            for key in ("cv", "contract", "ielts", "leave", "overtime")
         ],
         "notes": [
             "Số benchmark là số tài liệu gốc duy nhất; số lượt chạy chỉ tính thêm biến thể ảnh nếu có.",
@@ -634,26 +634,38 @@ def build_local_benchmark_summary(handler: type[DashboardHandler]) -> dict[str, 
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 MAX_REVIEW_BYTES = 2 * 1024 * 1024
 MAX_PDF_PAGES = 50
-CAMUNDA_UPLOAD_DOCUMENT_TYPES = frozenset(
+ACTIVE_PRODUCT_DOCUMENT_TYPES = frozenset(
     {
         "LEAVE_REQUEST",
         "OVERTIME_REQUEST",
         "CV",
         "CERTIFICATE",
         "EMPLOYMENT_CONTRACT",
-        "IDENTITY_CARD",
     }
 )
+CAMUNDA_UPLOAD_DOCUMENT_TYPES = ACTIVE_PRODUCT_DOCUMENT_TYPES
+PAUSED_CCCD_PATH_PREFIXES = ("/cccd-heldout/", "/user/identity-card")
 DOCUMENT_TYPE_LABELS = {
     "LEAVE_REQUEST": "Đơn xin nghỉ phép",
     "OVERTIME_REQUEST": "Đơn xin tăng ca",
     "CV": "Hồ sơ ứng viên CV",
     "CERTIFICATE": "Chứng chỉ",
     "EMPLOYMENT_CONTRACT": "Hợp đồng lao động",
-    "IDENTITY_CARD": "Căn cước công dân",
 }
 SSE_HEARTBEAT_SECONDS = 15.0
 SSE_MAX_STREAM_SECONDS = 600.0
+
+
+def require_product_human_review(payload: dict[str, Any]) -> None:
+    """Keep every product result on the mentor-safe Human Review path."""
+
+    if payload.get("status") == "AUTO_CONTINUE":
+        payload["status"] = "SUCCESS"
+    for key in ("quality", "data", "camundaVariables"):
+        section = payload.get(key)
+        if isinstance(section, dict) and "recommendedAction" in section:
+            section["recommendedAction"] = "MANUAL_REVIEW"
+
 SSE_RETRY_MS = 3000
 HR_DECISION_MESSAGES = {
     "CONFIRMED": "HR đã duyệt đơn của bạn",
@@ -1753,6 +1765,8 @@ class UserOCRService:
         ) not in {"LEAVE_REQUEST", "OVERTIME_REQUEST"}:
             return None
         payload = canonicalize_template_payload(payload)
+        if payload.get("documentType") not in ACTIVE_PRODUCT_DOCUMENT_TYPES:
+            return None
         performance_path = session_dir / "template_first" / "performance.json"
         if performance_path.is_file():
             try:
@@ -1970,6 +1984,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
         except (TemplateUnsupportedError, TemplateTechnicalError) as exc:
             raise ValueError(f"Correction is not accepted: {exc}") from exc
         payload = corrected.public_dict()
+        require_product_human_review(payload)
         payload["processing"] = dict(stored.get("processing", {}))
         payload["processing"]["correctedAt"] = utc_now()
         result_path = (
@@ -2133,6 +2148,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
             },
             "camundaVariables": {},
         }
+        require_product_human_review(result_payload)
         template_path = REPO_ROOT / "hcns format" / "01_don_xin_nghi_phep_v1.docx"
         try:
             docx_bytes = render_leave_docx(data, template_path)
@@ -2311,6 +2327,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
         if not self._request_host_is_local():
             return
         parsed = urlparse(self.path)
+        if parsed.path.startswith(PAUSED_CCCD_PATH_PREFIXES):
+            self.send_json({"error": "Not found"}, HTTPStatus.NOT_FOUND)
+            return
         if parsed.path == "/api/auth/login":
             try:
                 content_length = int(self.headers.get("Content-Length", "0"))
@@ -2840,6 +2859,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
                         "Template does not support this file type"
                     )
                 payload = result.public_dict()
+                if payload.get("documentType") not in ACTIVE_PRODUCT_DOCUMENT_TYPES:
+                    raise TemplateUnsupportedError("DOCUMENT_TYPE_PAUSED")
+                require_product_human_review(payload)
                 payload["documentId"] = document_id
                 payload["documentTypeLabel"] = DOCUMENT_TYPE_LABELS.get(
                     str(payload.get("documentType", "")),
@@ -3817,6 +3839,10 @@ class DashboardHandler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         query = parse_qs(parsed.query)
 
+        if parsed.path.startswith(PAUSED_CCCD_PATH_PREFIXES):
+            self.send_json({"error": "Not found"}, HTTPStatus.NOT_FOUND)
+            return
+
         if parsed.path == "/":
             self.send_response(HTTPStatus.TEMPORARY_REDIRECT)
             self.send_header("Location", "http://localhost:3000")
@@ -3875,6 +3901,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
                         or _camunda_value(variables, "declaredDocumentType")
                         or "HR_DOCUMENT"
                     )
+                    if document_type not in ACTIVE_PRODUCT_DOCUMENT_TYPES:
+                        continue
                     submission = (
                         store.get_submission(application_id)
                         if application_id
@@ -3928,6 +3956,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
                             continue
                         document_id = str(pending.get("documentId", ""))
                         document_type = str(pending.get("documentType", "HR_DOCUMENT"))
+                        if document_type not in ACTIVE_PRODUCT_DOCUMENT_TYPES:
+                            continue
                         pending_owner = str(pending.get("owner", ""))
                         if (
                             managed_users is not None
@@ -4195,6 +4225,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 enriched = []
                 for item in items:
                     document_type = str(item.get("documentType", ""))
+                    if document_type not in ACTIVE_PRODUCT_DOCUMENT_TYPES:
+                        continue
                     download_ready = bool(item.get("downloadReady")) and str(
                         item.get("decision") or item.get("status") or ""
                     ) == "CONFIRMED"
@@ -4233,6 +4265,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
                         {"error": "Không tìm thấy hồ sơ lưu"},
                         HTTPStatus.NOT_FOUND,
                     )
+                    return
+                if entry.get("documentType") not in ACTIVE_PRODUCT_DOCUMENT_TYPES:
+                    self.send_json({"error": "Not found"}, HTTPStatus.NOT_FOUND)
                     return
                 if str(entry.get("decision") or entry.get("status") or "") != "CONFIRMED":
                     self.send_json(
@@ -5288,7 +5323,15 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return
 
         if parsed.path == "/api/templates":
-            self.send_json({"templates": list(self.template_processor.list_templates())})
+            self.send_json(
+                {
+                    "templates": [
+                        row
+                        for row in self.template_processor.list_templates()
+                        if row.get("documentType") in ACTIVE_PRODUCT_DOCUMENT_TYPES
+                    ]
+                }
+            )
             return
 
         if parsed.path == "/api/ocr/warmup":
@@ -5335,6 +5378,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
                     "lifecycle": row["lifecycle"],
                 }
                 for row in self.template_processor.list_templates()
+                if row.get("documentType") in ACTIVE_PRODUCT_DOCUMENT_TYPES
             ]
             self.send_json(
                 {
@@ -5345,7 +5389,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
                         "templateFirstEnabled": True,
                         "phase9Enabled": True,
                         "phase10ReviewEnabled": True,
-                        "phase11CccdEnabled": True,
+                        "phase11CccdEnabled": False,
                         "phase11_4EvidenceEnabled": True,
                         "phase12IdpEnabled": True,
                         "phase15UnifiedIdpEnabled": True,

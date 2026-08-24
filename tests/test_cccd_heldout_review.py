@@ -182,7 +182,7 @@ def test_out_of_scope_back_is_excluded_without_faking_missing_fields(
         lock_ground_truth(root, confirm=True)
 
 
-def test_local_review_api_exposes_source_and_no_prediction(tmp_path: Path) -> None:
+def test_local_review_api_is_not_mounted_on_product_server(tmp_path: Path) -> None:
     root = build_root(tmp_path)
     DashboardHandler.data_root = tmp_path
     DashboardHandler.cccd_heldout_root = root
@@ -198,20 +198,16 @@ def test_local_review_api_exposes_source_and_no_prediction(tmp_path: Path) -> No
     try:
         connection.request("GET", "/cccd-heldout/review/summary")
         response = connection.getresponse()
-        summary = json.loads(response.read().decode("utf-8"))
-        assert response.status == 200
-        assert summary["predictionsHiddenDuringReview"] is True
-        assert "prediction" not in summary
+        assert response.status == 404
+        response.read()
 
         connection.request(
             "GET",
             "/cccd-heldout/review/document?id=CCCD-HO-001&mode=detail",
         )
         response = connection.getresponse()
-        detail = json.loads(response.read().decode("utf-8"))
-        assert response.status == 200
-        assert detail["predictionsHidden"] is True
-        assert "prediction" not in detail
+        assert response.status == 404
+        response.read()
 
         disposition_body = json.dumps(
             {
@@ -229,17 +225,16 @@ def test_local_review_api_exposes_source_and_no_prediction(tmp_path: Path) -> No
             },
         )
         response = connection.getresponse()
-        disposition_result = json.loads(response.read().decode("utf-8"))
-        assert response.status == 200
-        assert disposition_result["metricIncluded"] is False
+        assert response.status == 404
+        response.read()
 
         connection.request(
             "GET",
             "/cccd-heldout/review/document?id=CCCD-HO-001&mode=preview",
         )
         response = connection.getresponse()
-        assert response.status == 200
-        assert response.read() == b"synthetic image"
+        assert response.status == 404
+        response.read()
     finally:
         connection.close()
         server.shutdown()

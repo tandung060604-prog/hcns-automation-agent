@@ -52,9 +52,10 @@ test("server-renders the VinHRIS landing page", async () => {
   assert.doesNotMatch(html, /Your site is taking shape|Building your site/);
 });
 
-test("keeps Phase 11.4 CCCD controls in the local workspace flow", async () => {
-  const [dashboard, css, page, workspacePage, layout] = await Promise.all([
+test("keeps paused CCCD code outside the active product surface", async () => {
+  const [dashboard, mvp, css, page, workspacePage, layout] = await Promise.all([
     readFile(new URL("../app/Dashboard.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/MvpDemoPanel.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/globals.css", import.meta.url), "utf8"),
     readFile(new URL("../app/page.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/workspace/page.tsx", import.meta.url), "utf8"),
@@ -72,6 +73,9 @@ test("keeps Phase 11.4 CCCD controls in the local workspace flow", async () => {
   assert.match(dashboard, /phase9Before/);
   assert.match(dashboard, /phase11After/);
   assert.match(dashboard, /needs_review/);
+  assert.match(dashboard, /const SHOW_GROUND_TRUTH_REVIEW = false/);
+  assert.match(dashboard, /const SHOW_LEGACY_UPLOAD = false/);
+  assert.doesNotMatch(mvp, /CCCD|IDENTITY_CARD|identity card/i);
   assert.match(css, /\.identity-fields/);
   assert.match(css, /\.identity-ground-truth-grid/);
   assert.match(css, /\.field-evaluation/);
@@ -127,7 +131,7 @@ test("exposes the Phase 15 multi-format IDP and field review flow", async () => 
   ]);
 
   assert.match(dashboard, /\.docx,\.pdf/);
-  assert.match(dashboard, /CV\/Hợp đồng\/Leave\/OT: DOCX, PDF · IELTS\/CCCD: PDF, PNG, JPG\/JPEG/);
+  assert.match(dashboard, /CV\/Hợp đồng\/Leave\/OT: DOCX, PDF · IELTS: PDF, PNG, JPG\/JPEG/);
   assert.match(dashboard, /CV \/ hồ sơ ứng viên/);
   assert.match(dashboard, /Hợp đồng lao động/);
   assert.match(dashboard, /phase12\?:/);
@@ -143,12 +147,10 @@ test("exposes the Phase 15 multi-format IDP and field review flow", async () => 
     /\{SHOW_LEGACY_UPLOAD \? \(\s*<section className="section" id="legacy-recognition-policy">/s,
   );
   assert.match(dashboard, /Tài liệu gắn trực tiếp với metric/);
-  assert.match(dashboard, /CCCD đã Ground Truth/);
   assert.match(dashboard, /\/user\/source/);
   assert.match(dashboard, /EvidenceInspector/);
   assert.doesNotMatch(dashboard, /upload HCNS local/);
   assert.doesNotMatch(dashboard, /Tài liệu đã xử lý/);
-  assert.match(dashboard, /CCCD Phase \$\{phase11Label/);
   assert.match(dashboard, /NGUỒN PREDICTION/);
   assert.match(dashboard, /Business JSON/);
   assert.doesNotMatch(dashboard, /Phase 7 \/ 114 synthetic samples/);
@@ -175,7 +177,7 @@ test("does not expose the deleted legacy held-out corpus", async () => {
   assert.doesNotMatch(envExample, /VITE_SHOW_HELDOUT/);
   assert.match(
     dashboard,
-    /const SHOW_GROUND_TRUTH_REVIEW = SHOW_ADVANCED_DIAGNOSTICS &&\s+import\.meta\.env\.VITE_SHOW_GROUND_TRUTH_REVIEW === "true"/,
+    /const SHOW_GROUND_TRUTH_REVIEW = false/,
   );
   assert.match(envExample, /^VITE_SHOW_GROUND_TRUTH_REVIEW=false$/m);
   assert.match(dashboard, /\/cccd-heldout\/review\/summary/);
@@ -313,7 +315,7 @@ test("exposes one Template-first upload with source preview and structured resul
   assert.match(dashboard, /SHOW_LEGACY_UPLOAD/);
   assert.match(dashboard, /Tải tài liệu HCNS/);
   assert.match(dashboard, /Trích xuất tài liệu/);
-  assert.match(dashboard, /CV\/Hợp đồng\/Leave\/OT: DOCX, PDF · IELTS\/CCCD: PDF, PNG, JPG\/JPEG/);
+  assert.match(dashboard, /CV\/Hợp đồng\/Leave\/OT: DOCX, PDF · IELTS: PDF, PNG, JPG\/JPEG/);
   assert.match(dashboard, /Tải mẫu để điền/);
   for (const href of [
     "/templates/cv-v2.docx",
@@ -323,7 +325,6 @@ test("exposes one Template-first upload with source preview and structured resul
   ]) {
     assert.match(dashboard, new RegExp(href.replaceAll(".", "\\.")));
   }
-  assert.match(dashboard, /CCCD/);
   assert.match(dashboard, /IELTS/);
   assert.doesNotMatch(dashboard, /vinhris-document-ai-dataset/);
   assert.match(dashboard, /\.docx,\.pdf,\.png,\.jpg,\.jpeg/);

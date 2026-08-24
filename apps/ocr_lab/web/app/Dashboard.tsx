@@ -13,8 +13,7 @@ import OcrHoDiagnostic from "./OcrHoDiagnostic";
 
 const SHOW_ADVANCED_DIAGNOSTICS =
   import.meta.env.VITE_ADVANCED_DIAGNOSTICS === "true";
-const SHOW_GROUND_TRUTH_REVIEW = SHOW_ADVANCED_DIAGNOSTICS &&
-  import.meta.env.VITE_SHOW_GROUND_TRUTH_REVIEW === "true";
+const SHOW_GROUND_TRUTH_REVIEW = false;
 const SHOW_EXTERNAL_DATASET_REVIEW =
   SHOW_ADVANCED_DIAGNOSTICS &&
   import.meta.env.VITE_SHOW_EXTERNAL_DATASET_REVIEW === "true";
@@ -30,9 +29,7 @@ const SHOW_OCR_HO_SHADOW_UAT =
 const SHOW_OCR_HO_DIAGNOSTIC_GT =
   SHOW_ADVANCED_DIAGNOSTICS &&
   import.meta.env.VITE_SHOW_OCR_HO_DIAGNOSTIC_GT === "true";
-const SHOW_LEGACY_UPLOAD =
-  SHOW_ADVANCED_DIAGNOSTICS &&
-  import.meta.env.VITE_SHOW_LEGACY_UPLOAD === "true";
+const SHOW_LEGACY_UPLOAD = false;
 
 type Sample = {
   sampleId: string;
@@ -642,10 +639,6 @@ const FILLABLE_TEMPLATE_DOWNLOADS = [
 ] as const;
 
 const UPLOAD_GUIDANCE = [
-  {
-    label: "CCCD",
-    text: "Upload ảnh hoặc PDF mặt trước rõ nét; không dùng mẫu tự tạo.",
-  },
   {
     label: "IELTS",
     text: "Upload ảnh hoặc PDF chứng chỉ đầy đủ; không dùng bản mô phỏng.",
@@ -2296,14 +2289,13 @@ export default function Dashboard({ data }: { data: DashboardData }) {
     | "EMPLOYMENT_CONTRACT"
     | "CONTRACT_APPENDIX"
     | "HR_DECISION"
-    | "IDENTITY_CARD"
     | "CERTIFICATE"
-  >("IDENTITY_CARD");
+  >("CV");
   const [supportedTemplates, setSupportedTemplates] =
     useState<SupportedTemplate[]>([]);
   const supportedDocumentTypeCount = useMemo(() => {
     const count = new Set(supportedTemplates.map((template) => template.documentType)).size;
-    return count || 6;
+    return count || 5;
   }, [supportedTemplates]);
   const [runtimeHealth, setRuntimeHealth] = useState<RuntimeHealth | null>(null);
   const [templateResult, setTemplateResult] =
@@ -4122,7 +4114,7 @@ export default function Dashboard({ data }: { data: DashboardData }) {
                     type="button"
                   >
                     <strong>OCR / IDP local</strong>
-                    <span>CV, hợp đồng, quyết định, CCCD, chứng chỉ</span>
+                    <span>CV, hợp đồng, quyết định và chứng chỉ</span>
                   </button>
                 </div>
               ) : null}
@@ -4179,7 +4171,6 @@ export default function Dashboard({ data }: { data: DashboardData }) {
                           | "EMPLOYMENT_CONTRACT"
                           | "CONTRACT_APPENDIX"
                           | "HR_DECISION"
-                          | "IDENTITY_CARD"
                           | "CERTIFICATE",
                       )
                     }
@@ -4188,7 +4179,6 @@ export default function Dashboard({ data }: { data: DashboardData }) {
                     <option value="EMPLOYMENT_CONTRACT">Hợp đồng lao động</option>
                     <option value="CONTRACT_APPENDIX">Phụ lục hợp đồng</option>
                     <option value="HR_DECISION">Quyết định nhân sự</option>
-                    <option value="IDENTITY_CARD">CCCD / Identity card</option>
                     <option value="CERTIFICATE">Certificate / IELTS</option>
                   </select>
                 </label>
@@ -4231,7 +4221,7 @@ export default function Dashboard({ data }: { data: DashboardData }) {
                   {uploadFile
                     ? `${(uploadFile.size / 1024 / 1024).toFixed(2)} MB`
                     : processingMode === "template"
-                      ? "CV/Hợp đồng/Leave/OT: DOCX, PDF · IELTS/CCCD: PDF, PNG, JPG/JPEG"
+                      ? "CV/Hợp đồng/Leave/OT: DOCX, PDF · IELTS: PDF, PNG, JPG/JPEG"
                       : "Ảnh/PDF scan: chọn đúng loại tài liệu; DOCX/XLSX/PDF có text: native parser"}
                 </p>
               </label>

@@ -11,7 +11,7 @@ REQUIRED_FILES = (
     "docs/PROJECT_STATE.md",
     "docs/ARCHITECTURE.md",
     "docs/HUMAN_IN_THE_LOOP.md",
-    "docs/MODEL_GUIDE.md",
+    "docs/FIVE_DOC_MODEL_GUIDE.md",
     "schemas/business_document.schema.json",
 )
 

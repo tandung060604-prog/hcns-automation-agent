@@ -61,7 +61,7 @@ def test_benchmark_summary_uses_aggregate_evidence_without_exposing_values(
 
     payload = build_local_benchmark_summary(_Handler)
     rows = {row["key"]: row for row in payload["rows"]}
-    assert list(rows) == ["cv", "contract", "ielts", "cccd-front", "leave", "overtime"]
+    assert list(rows) == ["cv", "contract", "ielts", "leave", "overtime"]
     assert rows["cv"]["exactMatchRate"] == 0.9
     assert rows["leave"]["benchmarkDocumentCount"] == 15
     assert rows["leave"]["benchmarkSampleCount"] == 7
