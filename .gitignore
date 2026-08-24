@@ -16,6 +16,10 @@ node_modules/
 apps/ocr_lab/web/dist/
 !apps/ocr_lab/web/build/
 !apps/ocr_lab/web/build/sites-vite-plugin.ts
+# Experimental template exports (copy từ dataset local; không commit)
+apps/ocr_lab/web/public/templates/*.pdf
+apps/ocr_lab/web/public/templates/ielts-*
+apps/ocr_lab/web/public/templates/dataset/
 .worktrees/
 output/
 tmp/

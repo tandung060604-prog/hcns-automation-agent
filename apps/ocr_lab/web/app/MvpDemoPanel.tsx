@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 const API_BASE = import.meta.env.VITE_API_BASE ?? "http://127.0.0.1:8765";
 const CAMUNDA_URL = import.meta.env.VITE_CAMUNDA_URL ?? "http://127.0.0.1:8080";
@@ -257,28 +257,159 @@ const FIELD_LABELS: Record<string, string> = {
   placeOfResidence: "Nơi thường trú",
 };
 
-const DEMO_TEMPLATE_DOWNLOADS = [
+type TemplateFormat = "docx" | "pdf";
+
+type TemplateCatalogEntry = {
+  id: string;
+  label: string;
+  /** Prefix file trong dataset: leave-request-001, cv-001, contract-001, … */
+  fileBase: string;
+  hint?: string;
+  formats: Partial<Record<TemplateFormat, { href: string }>>;
+};
+
+/** `{fileBase}-001.{ext}` — cùng quy ước file dataset (leave-request-001, cv-001, …). */
+function templateDownloadFilename(fileBase: string, format: TemplateFormat): string {
+  return `${fileBase}-001.${format}`;
+}
+
+/** File tải về = bản copy y đúc `*-001` từ vinhris-document-ai-dataset. */
+const TEMPLATE_CATALOG: TemplateCatalogEntry[] = [
   {
-    label: "Đơn nghỉ phép",
-    href: "/templates/leave-request-v1.docx",
-    detail: "LEAVE",
+    id: "leave_request",
+    label: "Đơn xin nghỉ phép",
+    fileBase: "leave-request",
+    formats: {
+      docx: { href: "/templates/dataset/leave-request-001.docx" },
+      pdf: { href: "/templates/dataset/leave-request-001.pdf" },
+    },
   },
   {
-    label: "Đơn tăng ca",
-    href: "/templates/overtime-request-v1.docx",
-    detail: "OT",
+    id: "overtime_request",
+    label: "Đơn xin tăng ca",
+    fileBase: "overtime-request",
+    formats: {
+      docx: { href: "/templates/dataset/overtime-request-001.docx" },
+      pdf: { href: "/templates/dataset/overtime-request-001.pdf" },
+    },
   },
   {
-    label: "CV ứng viên",
-    href: "/templates/cv-v2.docx",
-    detail: "CV",
+    id: "cvs",
+    label: "Hồ sơ CV ứng viên",
+    fileBase: "cv",
+    formats: {
+      docx: { href: "/templates/dataset/cv-001.docx" },
+      pdf: { href: "/templates/dataset/cv-001.pdf" },
+    },
   },
   {
-    label: "Hợp đồng thử việc",
-    href: "/templates/probation-contract-v2.docx",
-    detail: "CONTRACT",
+    id: "contracts",
+    label: "Hợp đồng lao động",
+    fileBase: "contract",
+    formats: {
+      docx: { href: "/templates/dataset/contract-001.docx" },
+      pdf: { href: "/templates/dataset/contract-001.pdf" },
+    },
   },
-] as const;
+];
+
+function TemplateDownloadPicker() {
+  const [open, setOpen] = useState(false);
+  const [docType, setDocType] = useState(TEMPLATE_CATALOG[0].id);
+  const [format, setFormat] = useState<TemplateFormat>("docx");
+
+  const selected =
+    TEMPLATE_CATALOG.find((item) => item.id === docType) ?? TEMPLATE_CATALOG[0];
+  const availableFormats = Object.keys(selected.formats) as TemplateFormat[];
+  const downloadFilename = templateDownloadFilename(selected.fileBase, format);
+
+  useEffect(() => {
+    const entry = TEMPLATE_CATALOG.find((item) => item.id === docType) ?? TEMPLATE_CATALOG[0];
+    const fmts = Object.keys(entry.formats) as TemplateFormat[];
+    setFormat((current) => (fmts.includes(current) ? current : fmts[0] ?? "docx"));
+  }, [docType]);
+
+  const activeFile = selected.formats[format];
+
+  const triggerDownload = () => {
+    if (!activeFile) return;
+    const anchor = document.createElement("a");
+    anchor.href = activeFile.href;
+    anchor.download = downloadFilename;
+    anchor.rel = "noopener";
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+  };
+
+  return (
+    <div className="mvp-template-picker">
+      <button
+        className="mvp-btn mvp-btn-ghost"
+        type="button"
+        aria-expanded={open}
+        aria-controls="mvp-template-picker-panel"
+        onClick={() => setOpen((value) => !value)}
+      >
+        {open ? "Đóng tải mẫu" : "Tải mẫu"}
+      </button>
+      {open ? (
+        <div className="mvp-template-picker-panel mvp-soft-box" id="mvp-template-picker-panel">
+          <p className="mvp-meta-label">Loại tài liệu</p>
+          <div className="mvp-template-type-grid" role="listbox" aria-label="Loại tài liệu">
+            {TEMPLATE_CATALOG.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                role="option"
+                aria-selected={docType === item.id}
+                className={
+                  docType === item.id ? "mvp-template-type is-active" : "mvp-template-type"
+                }
+                onClick={() => setDocType(item.id)}
+              >
+                <strong>{item.label}</strong>
+                <small>{item.id}</small>
+              </button>
+            ))}
+          </div>
+          {selected.hint ? <p className="mvp-muted mvp-template-hint">{selected.hint}</p> : null}
+          <p className="mvp-meta-label">Định dạng</p>
+          <div className="mvp-row mvp-template-format-row">
+            {availableFormats.map((itemFormat) => (
+              <button
+                key={itemFormat}
+                type="button"
+                className={
+                  format === itemFormat ? "mvp-btn mvp-btn-primary" : "mvp-btn mvp-btn-ghost"
+                }
+                onClick={() => setFormat(itemFormat)}
+              >
+                {itemFormat.toUpperCase()}
+              </button>
+            ))}
+          </div>
+          <div className="mvp-row mvp-template-actions">
+            <button
+              className="mvp-btn mvp-btn-primary"
+              type="button"
+              disabled={!activeFile}
+              onClick={triggerDownload}
+            >
+              Tải xuống
+            </button>
+            <span className="mvp-muted mvp-template-file-name">
+              {activeFile ? downloadFilename : "—"}
+            </span>
+          </div>
+          <p className="mvp-muted mvp-template-foot">
+            Tải mẫu → điền thông tin → upload lại ở ô bên dưới để quét và nộp HR.
+          </p>
+        </div>
+      ) : null}
+    </div>
+  );
+}
 
 const HIDDEN_FIELDS = new Set([
   "missingFields",
@@ -431,6 +562,7 @@ export default function MvpDemoPanel({
   const [historyDetailId, setHistoryDetailId] = useState<string | null>(null);
   const [orgTree, setOrgTree] = useState<OrgTree | null>(null);
   const [notifications, setNotifications] = useState<Notification[]>([]);
+  const eventCursorRef = useRef(0);
   const [users, setUsers] = useState<Array<{ username: string; role: string; displayName: string; active: boolean }>>(
     [],
   );
@@ -501,6 +633,8 @@ export default function MvpDemoPanel({
     setQueue([]);
     setNotifications([]);
     setTimeline([]);
+    setToast(null);
+    eventCursorRef.current = 0;
   };
 
   const scanUpload = async () => {
@@ -644,14 +778,22 @@ export default function MvpDemoPanel({
   }, [authHeaders, session]);
 
   const refreshNotifications = useCallback(async () => {
-    if (!session) return;
+    if (!session) return 0;
     try {
       const response = await fetch(`${API_BASE}/api/notifications`, { headers: authHeaders() });
-      if (!response.ok) return;
-      const payload = (await response.json()) as { notifications?: Notification[] };
+      if (!response.ok) return eventCursorRef.current;
+      const payload = (await response.json()) as {
+        notifications?: Notification[];
+        cursor?: number;
+      };
       setNotifications(payload.notifications ?? []);
+      if (typeof payload.cursor === "number") {
+        eventCursorRef.current = payload.cursor;
+      }
+      return eventCursorRef.current;
     } catch {
       setNotifications([]);
+      return eventCursorRef.current;
     }
   }, [authHeaders, session]);
 
@@ -883,23 +1025,6 @@ export default function MvpDemoPanel({
     }
   };
 
-  const exportDocument = async (documentId: string, format: "docx" | "pdf") => {
-    const url = `${API_BASE}/api/documents/export?documentId=${encodeURIComponent(documentId)}&format=${format}`;
-    const response = await fetch(url, { headers: authHeaders() });
-    if (!response.ok) {
-      setNotice(`Tải ${format.toUpperCase()} thất bại (HTTP ${response.status})`);
-      return;
-    }
-    const blob = await response.blob();
-    const href = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = href;
-    anchor.download = `don-xin-nghi-phep.${format}`;
-    anchor.click();
-    URL.revokeObjectURL(href);
-    setNotice(`Đã tải file ${format.toUpperCase()}`);
-  };
-
   const loadAdminData = async () => {
     if (!session) return;
     try {
@@ -934,32 +1059,34 @@ export default function MvpDemoPanel({
 
   useEffect(() => {
     if (!session || typeof window === "undefined") return;
-    let cursor = 0;
     let cancelled = false;
+    let timer: number | undefined;
 
-    const handleStreamEvent = (payload: StreamEvent) => {
-      cursor = Math.max(cursor, payload.seq ?? 0);
+    const handleStreamEvent = (payload: StreamEvent, showToast: boolean) => {
+      eventCursorRef.current = Math.max(eventCursorRef.current, payload.seq ?? 0);
       if (payload.kind === "NOTIFICATION" && payload.payload.notification) {
         const notification = payload.payload.notification;
         setNotifications((current) => [
           notification,
           ...current.filter((item) => item.id !== notification.id),
         ]);
-        setToast({ message: notification.message, kind: notification.kind ?? "INFO" });
-        setQueueStatus("");
-        if (
-          session?.role === "USER" &&
-          notification.kind &&
-          ["CONFIRMED", "REJECTED", "REQUEST_REUPLOAD"].includes(notification.kind)
-        ) {
-          setTab("notify");
-        }
-        if (
-          (session?.role === "HR_REVIEWER" || session?.role === "ADMIN") &&
-          notification.kind === "SUBMITTED"
-        ) {
-          setTab("queue");
-          void refreshQueue();
+        if (showToast) {
+          setToast({ message: notification.message, kind: notification.kind ?? "INFO" });
+          setQueueStatus("");
+          if (
+            session?.role === "USER" &&
+            notification.kind &&
+            ["CONFIRMED", "REJECTED", "REQUEST_REUPLOAD"].includes(notification.kind)
+          ) {
+            setTab("notify");
+          }
+          if (
+            (session?.role === "HR_REVIEWER" || session?.role === "ADMIN") &&
+            notification.kind === "SUBMITTED"
+          ) {
+            setTab("queue");
+            void refreshQueue();
+          }
         }
       }
       if (payload.kind === "QUEUE_CHANGED") {
@@ -976,11 +1103,12 @@ export default function MvpDemoPanel({
       }
     };
 
-    const pullEvents = async () => {
+    const pullEvents = async (showToast: boolean) => {
       try {
-        const response = await fetch(`${API_BASE}/api/events?cursor=${cursor}`, {
-          headers: authHeaders(),
-        });
+        const response = await fetch(
+          `${API_BASE}/api/events?cursor=${eventCursorRef.current}`,
+          { headers: authHeaders() },
+        );
         if (!response.ok) {
           if (!cancelled) setLive(false);
           return;
@@ -990,20 +1118,30 @@ export default function MvpDemoPanel({
           cursor?: number;
         };
         if (!cancelled) setLive(true);
-        cursor = payload.cursor ?? cursor;
+        if (typeof payload.cursor === "number") {
+          eventCursorRef.current = payload.cursor;
+        }
         for (const event of payload.events ?? []) {
-          handleStreamEvent(event);
+          handleStreamEvent(event, showToast);
         }
       } catch {
         if (!cancelled) setLive(false);
       }
     };
 
-    void pullEvents();
-    const timer = window.setInterval(() => void pullEvents(), 3000);
+    const startPolling = async () => {
+      eventCursorRef.current = 0;
+      await refreshNotifications();
+      if (cancelled) return;
+      await pullEvents(false);
+      if (cancelled) return;
+      timer = window.setInterval(() => void pullEvents(true), 3000);
+    };
+
+    void startPolling();
     return () => {
       cancelled = true;
-      window.clearInterval(timer);
+      if (timer !== undefined) window.clearInterval(timer);
       setLive(false);
     };
     // loadTimeline is intentionally not memoized; this effect only needs the
@@ -1152,16 +1290,6 @@ export default function MvpDemoPanel({
               <span className="mvp-muted">@{session.username}</span>
             </div>
             <div className="mvp-session-actions">
-              {activeDocumentId ? (
-                <>
-                  <button className="mvp-btn mvp-btn-ghost" type="button" onClick={() => void exportDocument(activeDocumentId, "docx")}>
-                    Tải DOCX
-                  </button>
-                  <button className="mvp-btn mvp-btn-ghost" type="button" onClick={() => void exportDocument(activeDocumentId, "pdf")}>
-                    Tải PDF
-                  </button>
-                </>
-              ) : null}
               <button className="mvp-btn mvp-btn-ghost" type="button" onClick={() => void logout()}>
                 Đăng xuất
               </button>
@@ -1215,20 +1343,9 @@ export default function MvpDemoPanel({
               <div className="mvp-pad mvp-stack">
                 <div className="mvp-stack-tight">
                   <small className="mvp-meta-label">
-                    Tải mẫu blank (CV / Contract / Leave / OT) — điền rồi upload lại để quét:
+                    Tải template trống (layout dataset) — thay toàn bộ [Nhập …] rồi upload để quét:
                   </small>
-                  <div className="role-actions mvp-row">
-                    {DEMO_TEMPLATE_DOWNLOADS.map((item) => (
-                      <a
-                        key={item.href}
-                        className="text-button"
-                        href={item.href}
-                        download
-                      >
-                        {item.label} ({item.detail})
-                      </a>
-                    ))}
-                  </div>
+                  <TemplateDownloadPicker />
                 </div>
                 <div className="mvp-upload-row">
                   <label>

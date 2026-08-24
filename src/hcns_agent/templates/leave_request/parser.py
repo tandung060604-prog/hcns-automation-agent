@@ -22,6 +22,30 @@ from hcns_agent.templates.common import (
 )
 from hcns_agent.templates.model import ParsedTemplate, TemplateDetection
 
+_LEAVE_PERIOD_PATTERNS: tuple[str, ...] = (
+    # Dataset chuẩn: "trong thời gian 2 ngày, kể từ ngày … đến hết ngày …"
+    r"trong\s+thời\s+gian\s+(\d+(?:[.,]\d+)?)\s+ngày"
+    r"[\s,.:;–—-]{0,96}?(?:kể\s+)?từ\s+ngày\s+(\d{1,2}/\d{1,2}/\d{4})"
+    r"[\s,.:;–—-]{0,48}?đến\s+(?:hết\s+)?ngày\s+(\d{1,2}/\d{1,2}/\d{4})",
+    # Người dùng bỏ "kể", thêm vài chữ, hoặc xuống dòng giữa số ngày và mốc ngày.
+    r"(\d+(?:[.,]\d+)?)\s+ngày"
+    r"[\s,.:;–—-]{0,64}?(?:kể\s+)?từ\s+ngày\s+(\d{1,2}/\d{1,2}/\d{4})"
+    r"[\s,.:;–—-]{0,48}?đến\s+(?:hết\s+)?ngày\s+(\d{1,2}/\d{1,2}/\d{4})",
+    # Fallback cuối: số ngày + hai ngày dd/mm/yyyy gần nhau.
+    r"trong\s+thời\s+gian\s+(\d+(?:[.,]\d+)?)\s+ngày"
+    r".{0,120}?(\d{1,2}/\d{1,2}/\d{4}).{0,80}?(\d{1,2}/\d{1,2}/\d{4})",
+)
+
+
+def _parse_leave_period(text: str) -> re.Match[str] | None:
+    """Extract leaveDays/start/end from flexible Vietnamese phrasing."""
+    compact = re.sub(r"\s+", " ", text.replace("\n", " ")).strip()
+    for pattern in _LEAVE_PERIOD_PATTERNS:
+        match = re.search(pattern, compact, flags=re.IGNORECASE)
+        if match is not None:
+            return match
+    return None
+
 
 class LeaveRequestParser:
     version = "1.0.0"
@@ -40,13 +64,7 @@ class LeaveRequestParser:
                 conflicts.add(name)
             return strip_terminal(value)
 
-        leave_period = re.search(
-            r"trong\s+thời\s+gian\s+(\d+(?:[.,]\d+)?)\s+ngày.*?"
-            r"kể\s+từ\s+ngày\s+(\d{1,2}/\d{1,2}/\d{4}).*?"
-            r"đến\s+hết\s+ngày\s+(\d{1,2}/\d{1,2}/\d{4})",
-            text,
-            flags=re.IGNORECASE | re.DOTALL,
-        )
+        leave_period = _parse_leave_period(text)
         reason_return = re.search(
             r"Lý\s+do\s+xin\s+nghỉ\s+phép\s*:\s*(.+?)\.\s*"
             r"Tôi\s+dự\s+kiến\s+trở\s+lại\s+làm\s+việc\s+vào\s+ngày\s+"
@@ -62,7 +80,7 @@ class LeaveRequestParser:
             flags=re.IGNORECASE,
         )
         if document.source_format in {SourceFormat.IMAGE, SourceFormat.PDF_SCAN}:
-            leave_period = leave_period or re.search(
+            leave_period = leave_period or _parse_leave_period(text) or re.search(
                 r"gian\s+(\d+(?:[.,]\d+)?)\s+ngày.*?"
                 r"(\d{1,2}/\d{1,2}/\d{4}).*?"
                 r"(\d{1,2}/\d{1,2}/\d{4})",

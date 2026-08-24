@@ -11,12 +11,20 @@ from typing import Any
 from hcns_agent.domain.canonical import CanonicalDocument
 from hcns_agent.domain.content import iter_text_observations
 from hcns_agent.domain.documents import DocumentType, SourceFormat
-from hcns_agent.templates.model import ParsedTemplate, TemplateDetection
+from hcns_agent.templates.model import (
+    ParsedTemplate,
+    RecommendedAction,
+    TemplateDetection,
+    TemplateValidation,
+)
 
 STRUCTURED_HR_PARSER_ID = "structured-hr/family-layout"
-STRUCTURED_HR_PARSER_VERSION = "2.2.8"
+STRUCTURED_HR_PARSER_VERSION = "2.3.0"
 
 _LIST_PREFIX = re.compile(r"^\s*(?:(?:\d{1,3}[.)])|[-–—•▪◦])\s*")
+_PLACEHOLDER_VALUE = re.compile(
+    r"(?is)^\s*\[?\s*Nhập\b|^\s*\[Nhập[^\]]*\]\s*$"
+)
 
 _SECTION_HEADINGS = frozenset(
     {
@@ -67,6 +75,58 @@ class StructuredHrParser:
             value = field.get("normalizedValue")
             data[name] = field.get("value") if value is None else value
         return ParsedTemplate(data=data)
+
+
+_NON_FIELD_KEYS = frozenset(
+    {
+        "documentId",
+        "documentType",
+        "templateId",
+        "templateVersion",
+        "schemaVersion",
+        "sourceFile",
+        "documentTitle",
+    }
+)
+
+
+class StructuredHrValidator:
+    """Field-gate validator for CV/Contract/IELTS — not permanent review-first."""
+
+    def validate(
+        self,
+        parsed: ParsedTemplate,
+        detection: TemplateDetection,
+        required_fields: tuple[str, ...],
+    ) -> TemplateValidation:
+        data = parsed.data
+        missing = tuple(
+            sorted(
+                name
+                for name, value in data.items()
+                if name not in _NON_FIELD_KEYS and value in (None, "")
+            )
+        )
+        missing_required = tuple(
+            sorted(name for name in required_fields if data.get(name) in (None, ""))
+        )
+        errors = [f"MULTIPLE_CANDIDATES:{name}" for name in parsed.conflicting_fields]
+        if not detection.is_exact:
+            errors.append("TEMPLATE_ANCHOR_PARTIAL")
+        action = (
+            RecommendedAction.AUTO_CONTINUE
+            if not missing_required and not errors
+            else RecommendedAction.MANUAL_REVIEW
+        )
+        confidence = (
+            1.0 if action is RecommendedAction.AUTO_CONTINUE else detection.confidence
+        )
+        return TemplateValidation(
+            missing_fields=missing,
+            validation_errors=tuple(dict.fromkeys(errors)),
+            confidence=confidence,
+            recommended_action=action,
+        )
 
 
 def extract_structured_hr_fields(
@@ -199,6 +259,19 @@ def _field(
 
 def _missing(method: str, *, review: bool) -> dict[str, Any]:
     return _field(None, method=method, block=None, review=review)
+
+
+def _reject_placeholder(field: dict[str, Any], *, review: bool) -> dict[str, Any]:
+    """Blank-template placeholders must not become extracted values."""
+    value = field.get("value")
+    if isinstance(value, str) and _PLACEHOLDER_VALUE.search(value.strip()):
+        return _missing(str(field.get("method") or "placeholder"), review=review)
+    return field
+
+
+def _has_standalone_label(canonical: Mapping[str, Any], labels: tuple[str, ...]) -> bool:
+    folded = {_fold(label) for label in labels}
+    return any(_fold(block.get("text")) in folded for block in _blocks(canonical))
 
 
 def _without_list_prefix(text: str) -> str:
@@ -849,33 +922,54 @@ def _cv_desired_role(canonical: Mapping[str, Any], *, review: bool) -> dict[str,
             narrative,
             re.IGNORECASE,
         ):
-            return _field(
-                narrative,
-                method="cv_objective_narrative_layout",
-                block=objective_blocks[0],
+            return _reject_placeholder(
+                _field(
+                    narrative,
+                    method="cv_objective_narrative_layout",
+                    block=objective_blocks[0],
+                    review=review,
+                ),
                 review=review,
             )
 
     for objective_block in objective_blocks:
         text = str(objective_block.get("text") or "").strip()
         for pattern in (
+            # Stop before prose verbs after "và ..." so role stays short:
+            # "vị trí chuyên viên chính và đóng góp vào ..." → chuyên viên chính
             r"\b(?:vị trí|trở thành|theo hướng)\s+"
-            r"(.+?)(?=\s+(?:cho|trong|với|có)\b|[.;]|$)",
+            r"(.+?)(?=\s+(?:cho|trong|với|có|"
+            r"và\s+(?:đóng\s+góp|phát\s+triển|tham\s+gia|hỗ\s+trợ|làm\s+việc))\b|[.;]|$)",
             r"^\s*[•-]?\s*([^,.;]+?)(?=\s+với\b)",
         ):
             match = re.search(pattern, text, re.IGNORECASE)
             if match:
                 value = match.group(1).strip(" .;,-")
-                return _field(
-                    value,
-                    method="cv_objective_role_layout",
-                    block=objective_block,
+                return _reject_placeholder(
+                    _field(
+                        value,
+                        method="cv_objective_role_layout",
+                        block=objective_block,
+                        review=review,
+                    ),
                     review=review,
                 )
     return _missing("cv_objective_role_layout", review=review)
 
 
 def _cv_years(canonical: Mapping[str, Any], *, review: bool) -> dict[str, Any]:
+    labeled = _reject_placeholder(
+        _label_value(
+            canonical,
+            ("Số năm kinh nghiệm", "Years of experience", "Years experience"),
+            stops=("Mục tiêu nghề nghiệp", "Học vấn", "Kinh nghiệm", "Kỹ năng", "Địa chỉ"),
+            method="cv_years_label",
+            review=review,
+        ),
+        review=review,
+    )
+    if labeled["value"] is not None:
+        return labeled
     result = _regex_value(
         canonical,
         (
@@ -901,24 +995,39 @@ def _cv_years(canonical: Mapping[str, Any], *, review: bool) -> dict[str, Any]:
 
 
 def _cv_fields(canonical: Mapping[str, Any], *, ocr: bool) -> dict[str, dict[str, Any]]:
+    name_labels = ("Họ và tên", "Họ tên", "Full name")
+    headline_labels = ("Vị trí ứng tuyển", "Chức danh", "Headline")
     name, headline = _cv_header(canonical, review=ocr)
-    labeled_name = _label_value(
-        canonical,
-        ("Họ và tên", "Họ tên", "Full name"),
-        method="cv_name_label",
+    name = _reject_placeholder(name, review=ocr)
+    headline = _reject_placeholder(headline, review=ocr)
+    labeled_name = _reject_placeholder(
+        _label_value(
+            canonical,
+            name_labels,
+            method="cv_name_label",
+            review=ocr,
+        ),
         review=ocr,
     )
     if labeled_name["value"] is not None:
         name = labeled_name
-    labeled_headline = _label_value(
-        canonical,
-        ("Vị trí ứng tuyển", "Chức danh", "Vị trí", "Headline"),
-        stops=("Địa chỉ", "Học vấn", "Kinh nghiệm", "Kỹ năng"),
-        method="cv_headline_label",
+    elif _has_standalone_label(canonical, name_labels):
+        # Label present but empty/placeholder — do not keep header mis-read of the label.
+        name = _missing("cv_name_label", review=ocr)
+    labeled_headline = _reject_placeholder(
+        _label_value(
+            canonical,
+            headline_labels,
+            stops=("Địa chỉ", "Học vấn", "Kinh nghiệm", "Kỹ năng", "Vị trí mong muốn"),
+            method="cv_headline_label",
+            review=ocr,
+        ),
         review=ocr,
     )
     if labeled_headline["value"] is not None:
         headline = labeled_headline
+    elif _has_standalone_label(canonical, headline_labels):
+        headline = _missing("cv_headline_label", review=ocr)
     email = _regex_value(
         canonical,
         (r"\b([A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,})\b",),
@@ -935,28 +1044,37 @@ def _cv_fields(canonical: Mapping[str, Any], *, ocr: bool) -> dict[str, dict[str
         method="phone_pattern",
         review=ocr,
     )
-    address = _label_value(
-        canonical,
-        ("Địa chỉ", "Address"),
-        stops=("Mục tiêu nghề nghiệp", "Kinh nghiệm", "Kỹ năng", "Học vấn"),
-        method="cv_address_label",
+    address = _reject_placeholder(
+        _label_value(
+            canonical,
+            ("Địa chỉ", "Address"),
+            stops=("Mục tiêu nghề nghiệp", "Kinh nghiệm", "Kỹ năng", "Học vấn"),
+            method="cv_address_label",
+            review=ocr,
+        ),
         review=ocr,
     )
     if address["value"] is None:
         address = _cv_contact_address(canonical, review=ocr)
-    experience = _cv_section(
-        canonical,
-        ("kinh nghiem lam viec", "kinh nghiem"),
-        method="cv_experience_section",
+    experience = _reject_placeholder(
+        _cv_section(
+            canonical,
+            ("kinh nghiem lam viec", "kinh nghiem"),
+            method="cv_experience_section",
+            review=ocr,
+        ),
         review=ocr,
     )
-    education = _cv_section(
-        canonical,
-        ("hoc van",),
-        method="cv_education_section",
+    education = _reject_placeholder(
+        _cv_section(
+            canonical,
+            ("hoc van",),
+            method="cv_education_section",
+            review=ocr,
+        ),
         review=ocr,
     )
-    skills = _cv_skills(canonical, review=ocr)
+    skills = _reject_placeholder(_cv_skills(canonical, review=ocr), review=ocr)
     if ocr:
         geometry_experience = _cv_ocr_section(
             canonical,
@@ -983,13 +1101,39 @@ def _cv_fields(canonical: Mapping[str, Any], *, ocr: bool) -> dict[str, dict[str
         if geometry_skills["value"] is not None:
             skills = geometry_skills
         skills = _cv_ocr_skill_repair(canonical, skills, review=ocr)
+
+    labeled_role = _reject_placeholder(
+        _label_value(
+            canonical,
+            ("Vị trí mong muốn", "Desired role", "Vị trí ứng tuyển"),
+            stops=(
+                "Số năm kinh nghiệm",
+                "Mục tiêu nghề nghiệp",
+                "Học vấn",
+                "Kinh nghiệm",
+                "Kỹ năng",
+                "Địa chỉ",
+                "Email",
+                "Điện thoại",
+            ),
+            method="cv_desired_role_label",
+            review=ocr,
+        ),
+        review=ocr,
+    )
+    desired_role = (
+        labeled_role
+        if labeled_role["value"] is not None
+        else _cv_desired_role(canonical, review=ocr)
+    )
+
     return {
         "full_name": name,
         "headline": headline,
         "email": email,
         "phone_number": phone,
         "address": address,
-        "desired_role": _cv_desired_role(canonical, review=ocr),
+        "desired_role": desired_role,
         "years_experience": _cv_years(canonical, review=ocr),
         "experience": experience,
         "skills": skills,

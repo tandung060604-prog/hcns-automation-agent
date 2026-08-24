@@ -217,6 +217,113 @@ def test_cv_ocr_preserves_source_conjunction_in_desired_role() -> None:
     assert fields["desired_role"]["value"] == "Senior Data Analyst và Analytics Engineer"
 
 
+def test_cv_labeled_blank_maps_desired_role_and_years() -> None:
+    fields = extract_structured_hr_fields(
+        {
+            "pages": [
+                {
+                    "pageIndex": 0,
+                    "blocks": [
+                        {"text": "CURRICULUM VITAE"},
+                        {"text": "Họ và tên"},
+                        {"text": "Nguyễn Văn An"},
+                        {"text": "Headline"},
+                        {"text": "Backend Engineer"},
+                        {"text": "Email"},
+                        {"text": "an.nguyen@example.com"},
+                        {"text": "Điện thoại"},
+                        {"text": "0900123456"},
+                        {"text": "Địa chỉ"},
+                        {"text": "Hà Nội"},
+                        {"text": "Vị trí mong muốn"},
+                        {"text": "Kỹ sư Backend"},
+                        {"text": "Số năm kinh nghiệm"},
+                        {"text": "3 năm"},
+                        {"text": "Mục tiêu nghề nghiệp"},
+                        {"text": "Phát triển hệ thống phân tán."},
+                        {"text": "Học vấn"},
+                        {"text": "Đại học Bách khoa"},
+                        {"text": "Kinh nghiệm"},
+                        {"text": "Công ty A · Backend"},
+                        {"text": "Kỹ năng"},
+                        {"text": "Python, FastAPI"},
+                    ],
+                }
+            ]
+        },
+        "cv",
+        ocr=False,
+    )
+
+    assert fields["full_name"]["value"] == "Nguyễn Văn An"
+    assert fields["desired_role"]["value"] == "Kỹ sư Backend"
+    assert fields["years_experience"]["value"] == "3 năm"
+    assert fields["email"]["value"] == "an.nguyen@example.com"
+    assert fields["phone_number"]["value"] == "0900123456"
+    assert fields["address"]["value"] == "Hà Nội"
+
+
+def test_cv_desired_role_stops_before_prose_after_va() -> None:
+    fields = extract_structured_hr_fields(
+        {
+            "pages": [
+                {
+                    "pageIndex": 0,
+                    "blocks": [
+                        {"text": "MỤC TIÊU NGHỀ NGHIỆP"},
+                        {
+                            "text": (
+                                "Kế toán viên tài chính có 2 năm kinh nghiệm. "
+                                "Mong muốn phát triển lên vị trí chuyên viên chính "
+                                "và đóng góp vào hiệu quả vận hành bền vững."
+                            )
+                        },
+                        {"text": "HỌC VẤN"},
+                    ],
+                }
+            ]
+        },
+        "cv",
+        ocr=False,
+    )
+
+    assert fields["desired_role"]["value"] == "chuyên viên chính"
+
+
+def test_cv_rejects_blank_placeholders_as_values() -> None:
+    fields = extract_structured_hr_fields(
+        {
+            "pages": [
+                {
+                    "pageIndex": 0,
+                    "blocks": [
+                        {"text": "CURRICULUM VITAE"},
+                        {"text": "Họ và tên"},
+                        {"text": "[Nhập họ và tên]"},
+                        {"text": "Headline"},
+                        {"text": "[Nhập chức danh hoặc điểm mạnh chính]"},
+                        {"text": "Vị trí mong muốn"},
+                        {"text": "[Nhập vị trí mong muốn]"},
+                        {"text": "Học vấn"},
+                        {"text": "[Nhập bằng cấp, trường, chuyên ngành và thời gian]"},
+                        {"text": "Kinh nghiệm"},
+                        {"text": "[Nhập công ty, vị trí, thời gian và thành tựu]"},
+                        {"text": "Kỹ năng"},
+                        {"text": "[Nhập các kỹ năng chuyên môn và kỹ năng mềm]"},
+                    ],
+                }
+            ]
+        },
+        "cv",
+        ocr=False,
+    )
+
+    assert fields["full_name"]["value"] is None
+    assert fields["headline"]["value"] is None
+    assert fields["desired_role"]["value"] is None
+    assert fields["education"]["value"] is None
+
+
 def test_cv_ocr_keeps_multiline_objective_as_long_field() -> None:
     fields = extract_structured_hr_fields(
         {
@@ -479,6 +586,7 @@ def test_cv_template_is_review_first_and_keeps_values_private_from_camunda() -> 
     )
 
     assert response["templateId"] == "cv-v2"
+    # Incomplete CV → still human review; Camunda never gets field values
     assert response["quality"]["recommendedAction"] == "MANUAL_REVIEW"
     assert response["data"]["full_name"] == "Candidate Synthetic"
     assert "full_name" not in response["camundaVariables"]
@@ -486,6 +594,37 @@ def test_cv_template_is_review_first_and_keeps_values_private_from_camunda() -> 
         (ROOT / "schemas/templates/cv_v2.schema.json").read_text(encoding="utf-8")
     )
     validate(response["data"], schema)
+
+
+def test_cv_dataset_layout_is_exact_and_high_confidence() -> None:
+    response = process(
+        [
+            "ĐINH VĂN SƠN",
+            "Financial Accountant",
+            "dinh.van.son.cv@example.com",
+            "09313556677",
+            "MỤC TIÊU NGHỀ NGHIỆP",
+            (
+                "Kế toán viên tài chính có 2 năm kinh nghiệm. "
+                "Mong muốn phát triển lên vị trí chuyên viên chính "
+                "và đóng góp vào hiệu quả vận hành bền vững."
+            ),
+            "HỌC VẤN",
+            "Đại học Kinh tế Quốc dân • 2014-2018",
+            "KINH NGHIỆM LÀM VIỆC",
+            "Công ty Cổ phần Minh Việt • 2022-Hiện tại",
+            "KỸ NĂNG",
+            "Excel, MISA",
+        ]
+    )
+    quality = response["quality"]
+    assert response["templateId"] == "cv-v2"
+    assert quality["confidence"] == 1.0
+    assert quality["recommendedAction"] == "AUTO_CONTINUE"
+    assert "address" in quality["missingFields"]  # optional — does not block AUTO
+    assert response["data"]["desired_role"] == "chuyên viên chính"
+    assert "TEMPLATE_ANCHOR_PARTIAL" not in quality["validationErrors"]
+    assert "REVIEW_FIRST_REQUIRED" not in quality["validationErrors"]
 
 
 def test_cv_detection_accepts_pdf_text_with_glued_heading_words() -> None:
@@ -700,6 +839,40 @@ def test_ocr_field_recovery_uses_label_spans_and_fixed_vocab_only() -> None:
     assert repair_template_ocr_value("Phòng Hành chính Nhân sựự", "department") == (
         "Phòng Hành chính Nhân sự"
     )
+
+
+def test_leave_period_parses_without_ke_tu_ngay() -> None:
+    lines = [line.replace("kể từ ngày", "từ ngày") for line in leave_lines()]
+    data = process(lines)["data"]
+    assert isinstance(data, dict)
+    assert data["leaveDays"] == 2
+    assert data["startDate"] == "2026-06-01"
+    assert data["endDate"] == "2026-06-02"
+
+
+def test_leave_period_parses_when_dates_continue_on_next_sentence() -> None:
+    lines = [
+        line
+        for line in leave_lines()
+        if not line.startswith("Nay") and not line.startswith("Lý do")
+    ]
+    lines.insert(
+        7,
+        "Nay tôi làm đơn xin nghỉ phép trong thời gian 02 ngày.",
+    )
+    lines.insert(8, "02 ngày, từ ngày 01/06/2026 đến hết ngày 02/06/2026.")
+    lines.insert(
+        9,
+        (
+            "Lý do xin nghỉ phép: Lý do synthetic. "
+            "Tôi dự kiến trở lại làm việc vào ngày 03/06/2026."
+        ),
+    )
+    data = process(lines)["data"]
+    assert isinstance(data, dict)
+    assert data["leaveDays"] == 2
+    assert data["startDate"] == "2026-06-01"
+    assert data["endDate"] == "2026-06-02"
 
 
 def test_leave_reason_drops_preceding_period_when_label_shares_ocr_line() -> None:

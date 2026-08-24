@@ -10,9 +10,14 @@ from hcns_agent.templates.common import (
     normalize_for_match,
     normalize_for_ocr_match,
 )
+from hcns_agent.templates.model import (
+    TemplateDefinition,
+    TemplateDetection,
+    TemplateParser,
+    TemplateValidator,
+)
 from hcns_agent.templates.leave_request.parser import LeaveRequestParser
 from hcns_agent.templates.leave_request.validator import LeaveRequestValidator
-from hcns_agent.templates.model import TemplateDefinition, TemplateDetection, TemplateParser
 from hcns_agent.templates.overtime_request.parser import OvertimeRequestParser
 from hcns_agent.templates.overtime_request.validator import OvertimeRequestValidator
 from hcns_agent.templates.citizen_id_front import CitizenIdFrontParser
@@ -21,6 +26,7 @@ from hcns_agent.templates.structured_hr import (
     STRUCTURED_HR_PARSER_ID,
     STRUCTURED_HR_PARSER_VERSION,
     StructuredHrParser,
+    StructuredHrValidator,
 )
 
 _NATIVE_TEMPLATE_FILE_TYPES = ("docx", "pdf")
@@ -214,6 +220,7 @@ def build_default_template_registry() -> TemplateRegistry:
         parser_version: str = "1.0.0",
         parser_id: str = "review-only/label-next-line",
         parser: TemplateParser | None = None,
+        validator: TemplateValidator | None = None,
         optional_fields: tuple[str, ...] = (),
         schema_version: str = "2.0.0",
     ) -> TemplateDefinition:
@@ -230,7 +237,7 @@ def build_default_template_registry() -> TemplateRegistry:
             anchors=anchors,
             minimum_anchor_matches=minimum_anchor_matches,
             parser=parser or ReviewOnlyParser(field_labels),
-            validator=ReviewOnlyValidator(),
+            validator=validator or ReviewOnlyValidator(),
             schema_version=schema_version,
         )
 
@@ -283,17 +290,26 @@ def build_default_template_registry() -> TemplateRegistry:
             template_id="cv-v2",
             document_type=DocumentType.CV,
             supported_file_types=_NATIVE_TEMPLATE_FILE_TYPES,
+            # address optional: many real CVs (dataset + freeform) omit it
             required_fields=(
-                "full_name", "headline", "email", "phone_number", "address",
+                "full_name", "headline", "email", "phone_number",
                 "desired_role", "years_experience", "experience", "skills", "education",
             ),
+            optional_fields=("address",),
             schema_ref="schemas/templates/cv_v2.schema.json",
-            anchors=("curriculum vitae", "kinh nghiem", "ky nang"),
+            # Anchors shared by VinHRIS blank + dataset CVs (no forced "curriculum vitae")
+            anchors=(
+                "hoc van",
+                "kinh nghiem",
+                "ky nang",
+                "muc tieu nghe nghiep",
+            ),
             minimum_anchor_matches=2,
             version="2.0",
             parser_version=STRUCTURED_HR_PARSER_VERSION,
             parser_id=STRUCTURED_HR_PARSER_ID,
             parser=StructuredHrParser(),
+            validator=StructuredHrValidator(),
             field_labels={
                 "full_name": ("full name", "ho va ten", "name"),
                 "headline": ("headline", "muc tieu nghe nghiep", "position"),

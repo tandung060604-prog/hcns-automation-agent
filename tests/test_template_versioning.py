@@ -91,9 +91,10 @@ def test_v2_business_fields_match_the_benchmark_contract() -> None:
         for row in build_default_template_registry().list_templates()
     }
     assert registry["cv-v2"]["requiredFields"] == [
-        "full_name", "headline", "email", "phone_number", "address",
+        "full_name", "headline", "email", "phone_number",
         "desired_role", "years_experience", "experience", "skills", "education",
     ]
+    assert registry["cv-v2"]["optionalFields"] == ["address"]
     assert registry["probation-contract-v2"]["requiredFields"] == [
         "contract_number", "contract_sign_date", "effective_date", "probation_end_date",
         "employer_name", "employer_representative", "employee_name", "employee_id_number",
