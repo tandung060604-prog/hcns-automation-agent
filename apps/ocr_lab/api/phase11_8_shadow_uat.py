@@ -7,6 +7,7 @@ the aggregate development report remains the sole scoring artifact.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import threading
@@ -14,6 +15,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from cccd_field_selection import (
+    FIELD_SELECTION_FIELDS,
+    clear_field_selection_lock,
+    save_field_selection_lock,
+)
 from phase11_5_cccd import FIELD_ORDER
 
 SESSION_ID_RE = re.compile(
@@ -107,6 +113,10 @@ def _session_records(root: Path) -> list[dict[str, Any]]:
         if not session_dir.is_dir() or not SESSION_ID_RE.fullmatch(session_dir.name):
             continue
         candidate_path = session_dir / config["candidateRoot"] / "field_consensus.json"
+        compared_paths = {
+            "11.9.1": session_dir / "phase11_9_v2" / "field_consensus.json",
+            "11.10.4": session_dir / "phase11_10_v2" / "field_consensus.json",
+        }
         baseline_path = session_dir / "phase11_5" / "identity_card.json"
         result_path = session_dir / "result.json"
         input_dir = session_dir / "input"
@@ -125,6 +135,15 @@ def _session_records(root: Path) -> list[dict[str, Any]]:
         identity_card = candidate.get("identityCard")
         if not isinstance(identity_card, dict):
             continue
+        candidates = {
+            version: _json(path)
+            for version, path in compared_paths.items()
+            if path.is_file()
+        }
+        if len(candidates) < 2:
+            candidates = {
+                str(candidate.get("summary", {}).get("candidateVersion") or "candidate"): candidate
+            }
         records.append(
             {
                 "documentId": session_dir.name,
@@ -138,6 +157,10 @@ def _session_records(root: Path) -> list[dict[str, Any]]:
                 "candidatePath": candidate_path,
                 "baselinePath": baseline_path,
                 "candidate": candidate,
+                "candidates": candidates,
+                "candidatePaths": {
+                    version: path for version, path in compared_paths.items() if path.is_file()
+                },
                 "documentIndex": len(records) + 1,
             }
         )
@@ -167,6 +190,58 @@ def _public_review(review: dict[str, Any] | None) -> dict[str, Any] | None:
         "reviewer": review.get("reviewer"),
         "assertions": review.get("assertions", {}),
         "note": review.get("note", ""),
+        "fieldSelections": review.get("fieldSelections", {}),
+    }
+
+
+def _selection_lock_payload(
+    records: list[dict[str, Any]], store: dict[str, Any]
+) -> dict[str, Any] | None:
+    """Build a field policy only after every reviewed source has selected every field."""
+
+    reviews = store.get("reviews") if isinstance(store.get("reviews"), dict) else {}
+    selections: list[dict[str, str]] = []
+    source_hashes: list[str] = []
+    runtime_candidates: dict[str, dict[str, str]] = {}
+    for record in records:
+        review = reviews.get(record["documentId"])
+        choices = review.get("fieldSelections") if isinstance(review, dict) else None
+        if not isinstance(choices, dict) or set(choices) != FIELD_SELECTION_FIELDS:
+            return None
+        selections.append({name: str(choices[name]) for name in FIELD_SELECTION_FIELDS})
+        source_hashes.append(hashlib.sha256(record["sourcePath"].read_bytes()).hexdigest())
+        for version, artifact in record["candidates"].items():
+            policy = artifact.get("policyLock") if isinstance(artifact, dict) else None
+            policy = policy if isinstance(policy, dict) else {}
+            candidate = {
+                key: policy[key]
+                for key in (
+                    "modelDigest",
+                    "policyDigest",
+                    "policyVersion",
+                    "recognitionPolicySha256",
+                )
+                if isinstance(policy.get(key), str)
+            }
+            existing = runtime_candidates.setdefault(version, candidate)
+            if existing != candidate:
+                return None
+    if not records:
+        return None
+    fields = {}
+    for name in FIELD_SELECTION_FIELDS:
+        sources = {selection[name] for selection in selections}
+        fields[name] = {
+            "sourceVersion": next(iter(sources)) if len(sources) == 1 else "BOTH_WRONG"
+        }
+    return {
+        "runtimeCandidates": runtime_candidates,
+        "fields": fields,
+        "sourceImageHashes": sorted(set(source_hashes)),
+        "assertions": {
+            "comparedWithSource": True,
+            "confirmedManualReview": True,
+        },
     }
 
 
@@ -218,12 +293,17 @@ def _field_projection(field: Any) -> dict[str, Any]:
     }
 
 
-def _load_fields(record: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+def _load_fields(record: dict[str, Any]) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
     baseline = _json(record["baselinePath"]).get("fields")
-    candidate = record["candidate"].get("identityCard", {}).get("fields")
-    if not isinstance(baseline, dict) or not isinstance(candidate, dict):
+    candidates = {
+        version: artifact.get("identityCard", {}).get("fields")
+        for version, artifact in record["candidates"].items()
+    }
+    if not isinstance(baseline, dict) or not all(
+        isinstance(fields, dict) for fields in candidates.values()
+    ):
         raise ValueError("OCR-HO-V2 shadow field artifacts are invalid")
-    return baseline, candidate
+    return baseline, candidates
 
 
 def load_shadow_summary(root: Path) -> dict[str, Any]:
@@ -278,11 +358,18 @@ def load_shadow_document(root: Path, document_id: str) -> dict[str, Any]:
     config = _artifact_config(root)
     record = _record(root, document_id)
     report = _json(_report_path(root))
-    baseline, candidate = _load_fields(record)
+    baseline, candidates = _load_fields(record)
+    candidate_version = report.get("candidateVersion", next(iter(candidates), "candidate"))
     fields: dict[str, Any] = {}
     for field_name in FIELD_ORDER:
         baseline_field = _field_projection(baseline.get(field_name))
-        candidate_field = _field_projection(candidate.get(field_name))
+        projected_candidates = {
+            version: _field_projection(candidate_fields.get(field_name))
+            for version, candidate_fields in candidates.items()
+        }
+        candidate_field = projected_candidates.get(str(candidate_version)) or next(
+            iter(projected_candidates.values())
+        )
         fields[field_name] = {
             "targetField": field_name in TARGET_FIELDS,
             "changed": (
@@ -292,6 +379,7 @@ def load_shadow_document(root: Path, document_id: str) -> dict[str, Any]:
             ),
             "baseline": baseline_field,
             "candidate": candidate_field,
+            "candidates": projected_candidates,
         }
     return {
         "schemaVersion": config["schemaVersion"],
@@ -300,6 +388,7 @@ def load_shadow_document(root: Path, document_id: str) -> dict[str, Any]:
         "groundTruthLoaded": False,
         "predictionMode": "SHADOW_REVIEW_ONLY",
         "candidateVersion": report.get("candidateVersion", "11.10.0"),
+        "candidateVersions": sorted(candidates),
         "policyId": report.get("policyId"),
         "documentId": record["documentId"],
         "documentIndex": record["documentIndex"],
@@ -337,6 +426,26 @@ def save_shadow_review(root: Path, document_id: str, payload: dict[str, Any]) ->
         raise ValueError("Shadow UAT note is too long")
     if any(ord(char) < 32 and char not in "\t\n\r" for char in note):
         raise ValueError("Shadow UAT note contains a control character")
+    raw_selections = payload.get("fieldSelections", {})
+    if raw_selections is None:
+        raw_selections = {}
+    if not isinstance(raw_selections, dict):
+        raise ValueError("Field selections must be an object")
+    field_selections = {
+        field_name: (
+            choice.get("sourceVersion") if isinstance(choice, dict) else choice
+        )
+        for field_name, choice in raw_selections.items()
+    }
+    if set(field_selections) - FIELD_SELECTION_FIELDS:
+        raise ValueError("Unsupported field selection")
+    if field_selections and set(field_selections) != FIELD_SELECTION_FIELDS:
+        raise ValueError("Every selection field must be reviewed before locking")
+    if any(
+        choice not in {"11.9.1", "11.10.4", "BOTH_WRONG", "UNREADABLE"}
+        for choice in field_selections.values()
+    ):
+        raise ValueError("Invalid field selection source")
     reviewed_at = _utc_now()
     path = _review_path(root)
     with _REVIEW_LOCK:
@@ -353,7 +462,13 @@ def save_shadow_review(root: Path, document_id: str, payload: dict[str, Any]) ->
                 "confirmedManualReview": True,
             },
             "note": note,
+            "fieldSelections": field_selections,
         }
+        lock_payload = _selection_lock_payload(_session_records(root), store)
+        if lock_payload is None:
+            clear_field_selection_lock(root)
+        else:
+            save_field_selection_lock(root, lock_payload)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(store, ensure_ascii=False, indent=2), encoding="utf-8")
     return {

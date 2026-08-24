@@ -12,6 +12,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "apps" / "ocr_lab" / "api"))
 
+from cccd_field_selection import load_field_selection_lock  # noqa: E402
 from ocr_ho_v2_diagnostic import document as diagnostic_document  # noqa: E402
 from ocr_ho_v2_diagnostic import save as save_diagnostic  # noqa: E402
 from phase11_5_cccd import FIELD_ORDER  # noqa: E402
@@ -47,14 +48,19 @@ def _field(value: str, *, changed: bool = False) -> dict[str, object]:
     }
 
 
-def build_root(tmp_path: Path) -> Path:
+def build_root(
+    tmp_path: Path,
+    *,
+    session_id: str = SESSION_ID,
+    source_bytes: bytes = b"synthetic image",
+) -> Path:
     root = tmp_path / "development-archive"
-    session = root / "user_uploads-sessions" / SESSION_ID
+    session = root / "user_uploads-sessions" / session_id
     (session / "input").mkdir(parents=True)
     (session / "phase11_5").mkdir()
     (session / "phase11_8_v2").mkdir()
-    (root / "output" / "phase11" / "reports").mkdir(parents=True)
-    (session / "input" / "document.jpg").write_bytes(b"synthetic image")
+    (root / "output" / "phase11" / "reports").mkdir(parents=True, exist_ok=True)
+    (session / "input" / "document.jpg").write_bytes(source_bytes)
     baseline_fields = {name: _field(f"baseline-{name}") for name in FIELD_ORDER}
     candidate_fields = {name: _field(f"baseline-{name}") for name in FIELD_ORDER}
     candidate_fields["placeOfOrigin"] = _field("candidate-origin", changed=True)
@@ -74,7 +80,7 @@ def build_root(tmp_path: Path) -> Path:
     (session / "result.json").write_text(
         json.dumps(
             {
-                "sessionId": SESSION_ID,
+                "sessionId": session_id,
                 "source": {
                     "originalFileName": "synthetic-cccd.jpg",
                     "format": "JPG",
@@ -146,6 +152,61 @@ def test_shadow_review_requires_source_assertions_and_persists_private_review(
     assert result["saved"] is True
     assert load_shadow_summary(root)["reviewCounts"]["APPROVE_SHADOW"] == 1
     assert load_shadow_document(root, SESSION_ID)["review"]["decision"] == "APPROVE_SHADOW"
+
+
+def test_field_selection_lock_requires_all_documents_and_aggregates_hashes(tmp_path: Path) -> None:
+    root = build_root(tmp_path)
+    second_session = "22222222-2222-4222-8222-222222222222"
+    build_root(tmp_path, session_id=second_session, source_bytes=b"second synthetic image")
+    assertions = {
+        "comparedWithSource": True,
+        "checkedChangedFields": True,
+        "confirmedManualReview": True,
+    }
+    selections = {
+        "fullName": "11.10.4",
+        "sex": "11.9.1",
+        "placeOfOrigin": "BOTH_WRONG",
+        "placeOfResidence": "BOTH_WRONG",
+    }
+    save_shadow_review(
+        root,
+        SESSION_ID,
+        {
+            "decision": "NEEDS_FOLLOWUP",
+            "assertions": assertions,
+            "fieldSelections": selections,
+        },
+    )
+    assert not (root / "field-selection-lock.json").exists()
+
+    save_shadow_review(
+        root,
+        second_session,
+        {
+            "decision": "NEEDS_FOLLOWUP",
+            "assertions": assertions,
+            "fieldSelections": selections,
+        },
+    )
+    lock = load_field_selection_lock(root)
+    assert lock is not None
+    assert len(lock["sourceImageHashes"]) == 2
+    assert lock["fields"]["fullName"]["sourceVersion"] == "11.10.4"
+
+    changed = {**selections, "fullName": "11.9.1"}
+    save_shadow_review(
+        root,
+        second_session,
+        {
+            "decision": "NEEDS_FOLLOWUP",
+            "assertions": assertions,
+            "fieldSelections": changed,
+        },
+    )
+    lock = load_field_selection_lock(root)
+    assert lock is not None
+    assert lock["fields"]["fullName"]["sourceVersion"] == "BOTH_WRONG"
 
 
 def test_shadow_uat_api_exposes_preview_detail_and_review(tmp_path: Path) -> None:
