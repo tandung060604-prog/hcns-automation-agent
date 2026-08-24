@@ -41,7 +41,7 @@ class CamundaAssetContractTests(TestCase):
         self.assertEqual(set(ALL_EXTERNAL_TASK_TOPICS), topics)
         process = root.find(".//bpmn:process", _BPMN_NS)
         self.assertIsNotNone(process)
-        self.assertEqual("2.4.0-shadow", process.attrib[_CAMUNDA_VERSION_TAG])
+        self.assertEqual("2.5.0-shadow", process.attrib[_CAMUNDA_VERSION_TAG])
 
     def test_bpmn_reads_content_before_business_classification_and_extraction(self) -> None:
         root = ElementTree.parse(_BPMN).getroot()
@@ -166,6 +166,14 @@ class CamundaAssetContractTests(TestCase):
             ("HRReviewSla", "FinalHR"),
             flows["F_HRSlaEscalation"],
         )
+        self.assertEqual(
+            ("UploadAgainSla", "GRejectedMerge"),
+            flows["F_UploadAgainSlaReject"],
+        )
+        self.assertEqual(
+            ("FinalHRSla", "GRejectedMerge"),
+            flows["F_FinalHRSlaReject"],
+        )
         timers = {
             event.attrib["id"]: event.find(
                 "bpmn:timerEventDefinition/bpmn:timeDuration",
@@ -174,7 +182,15 @@ class CamundaAssetContractTests(TestCase):
             for event in root.findall(".//bpmn:boundaryEvent", _BPMN_NS)
             if event.find("bpmn:timerEventDefinition", _BPMN_NS) is not None
         }
-        self.assertEqual({"UserReviewSla": "PT24H", "HRReviewSla": "PT8H"}, timers)
+        self.assertEqual(
+            {
+                "UserReviewSla": "PT24H",
+                "HRReviewSla": "PT8H",
+                "UploadAgainSla": "PT5M",
+                "FinalHRSla": "PT5M",
+            },
+            timers,
+        )
         bpmn_text = _BPMN.read_text(encoding="utf-8")
         self.assertIn("task.getAssignee()", bpmn_text)
         self.assertIn("task.setVariable('reviewedAt'", bpmn_text)

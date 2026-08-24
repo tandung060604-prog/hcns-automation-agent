@@ -1,29 +1,20 @@
 # Project State
 
-Current milestone: MERGE main → `feat/deploy-cloudflare` (template/MVP primary)
-Checkpoint task: `MERGE-MAIN-CV-IELTS-CONTRACT`
-Next action: smoke upload CV / Contract / IELTS on MVP panel after API restart
+Current milestone: Camunda SLA timeout for reupload / FinalHR
+Checkpoint task: `CAMUNDA-UPLOADAGAIN-FINALHR-SLA-5M`
+Next action: smoke a REQUEST_REUPLOAD case and confirm Cockpit ends after ~5 minutes
 Archive: `docs/archive/PROJECT_STATE_HISTORY_2026-08-20.md`
-
-Repository:
-- Active product branch: `feat/deploy-cloudflare` (MVP demo + Cloudflare deploy template).
-- Merged from: `origin/main` @ `0c2e0ed` (DATA-31 R7, structured-hr Contract/CV/IELTS, templates).
 
 ## Verified current result
 
-- DATA-31 private R7 (from `main`): 13/13 documents, Template-first + EasyOCR,
-  parser `structured-hr/family-layout/2.2.8`; metrics `104/109` strict / `108/109` accepted.
-- Unified Contract / CV / IELTS parser path via `src/hcns_agent/templates/structured_hr.py`.
-- Downloadable blanks under `apps/ocr_lab/web/public/templates/`:
-  `cv-v2.docx`, `probation-contract-v2.docx`, `leave-request-v1.docx`,
-  `overtime-request-v1.docx`. IELTS uses PDF/image scan (no blank DOCX).
-- Local product runtime remains Template-first + EasyOCR; Paddle is explicit rollback.
-- MVP demo (this branch) remains the primary surface: login/RBAC, upload-first scan,
-  HR queue, in-app notification, history/evidence archive, Cloudflare public deploy.
-- Camunda upload types include Leave, OT, CV, CERTIFICATE (IELTS), EMPLOYMENT_CONTRACT.
+- BPMN `hr_document_agent_mvp_v2` versionTag `2.5.0-shadow` (deployed local v16):
+  `UploadAgainSla` / `FinalHRSla` = `PT5M` → reject → `NotifyRejected` → end.
+- Ending process (incl. SLA reject) does **not** delete private-storage files,
+  OCR text, or result references; Camunda only holds opaque refs + history TTL 30d.
+- Asset contract tests: `tests.test_camunda_assets` OK.
 
 ## Residual / notes
 
-- DATA-31 gate still HOLD vs `105/109` strict on main quality track.
-- Formal Camunda promotion and real HRIS remain out of scope.
-- Prefer this branch UI/nav/MVP when resolving conflicts with `main` hygiene cleanup.
+- Only **new** process instances use v16; old instances keep prior definition.
+- Technical OCR incidents (`retries=0`) are outside this SLA path.
+- UX still should complete `UploadAgain` from dashboard; SLA is safety net.

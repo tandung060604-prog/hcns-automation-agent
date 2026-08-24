@@ -2,8 +2,8 @@
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:camunda="http://camunda.org/schema/1.0/bpmn" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:modeler="http://camunda.org/schema/modeler/1.0" xmlns:bioc="http://bpmn.io/schema/bpmn/biocolor/1.0" id="Definitions_HR_Document_Agent_MVP_V2" targetNamespace="http://example.com/hr-document-agent-mvp-v2" exporter="OpenAI BPMN Review" exporterVersion="2.0" modeler:executionPlatform="Camunda Platform" modeler:executionPlatformVersion="7.13.0">
   <bpmn:error id="Error_Document_Input_Invalid" name="Document input invalid" errorCode="DOCUMENT_INPUT_INVALID"/>
   <bpmn:error id="Error_Correction_Invalid" name="Correction invalid" errorCode="CORRECTION_INVALID"/>
-  <bpmn:process id="hr_document_agent_mvp_v2" name="HR Document Processing and Onboarding Agent MVP V2" isExecutable="true" camunda:versionTag="2.4.0-shadow" camunda:historyTimeToLive="30">
-    <bpmn:documentation>Camunda 7 M5 review-first closed set for six HR document types: leave, overtime, CV, IELTS certificate, probation contract and front-side Vietnamese citizen ID. Raw files, OCR text and full PII remain outside Camunda; autoContinueEnabled=false and HRIS/notification side effects are simulated.</bpmn:documentation>
+  <bpmn:process id="hr_document_agent_mvp_v2" name="HR Document Processing and Onboarding Agent MVP V2" isExecutable="true" camunda:versionTag="2.5.0-shadow" camunda:historyTimeToLive="30">
+    <bpmn:documentation>Camunda 7 M5 review-first closed set for six HR document types: leave, overtime, CV, IELTS certificate, probation contract and front-side Vietnamese citizen ID. Raw files, OCR text and full PII remain outside Camunda in private storage and are retained when a process ends (including SLA timeout reject). autoContinueEnabled=false and HRIS/notification side effects are simulated.</bpmn:documentation>
     <bpmn:startEvent id="Start" name="Bắt đầu">
       <bpmn:documentation>Khởi tạo reuploadCount=0, maxReuploadAttempts=3 và autoContinueEnabled=false trong engine; người nộp không được sửa chính sách này.</bpmn:documentation>
       <bpmn:extensionElements>
@@ -349,6 +349,8 @@ task.setVariable('reviewStage', 'HR');</camunda:script>
     <bpmn:exclusiveGateway id="GRejectedMerge" name="Hồ sơ bị từ chối">
       <bpmn:incoming>F_HRRejected</bpmn:incoming>
       <bpmn:incoming>F_FinalRejected</bpmn:incoming>
+      <bpmn:incoming>F_UploadAgainSlaReject</bpmn:incoming>
+      <bpmn:incoming>F_FinalHRSlaReject</bpmn:incoming>
       <bpmn:outgoing>F_RejectedNotify</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:serviceTask camunda:type="external" camunda:topic="hr_notify_processing_result" id="NotifyRejected" name="Thông báo từ chối">
@@ -381,6 +383,28 @@ task.setVariable('reviewStage', 'HR');</camunda:script>
     <bpmn:boundaryEvent attachedToRef="HRReview" cancelActivity="true" id="HRReviewSla" name="Quá SLA HCNS">
       <bpmn:outgoing>F_HRSlaEscalation</bpmn:outgoing>
       <bpmn:timerEventDefinition><bpmn:timeDuration>PT8H</bpmn:timeDuration></bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
+    <bpmn:boundaryEvent attachedToRef="UploadAgain" cancelActivity="true" id="UploadAgainSla" name="Quá SLA tải lại (5 phút)">
+      <bpmn:documentation>Hết hạn chờ tải lại: kết thúc process với REJECTED. File/OCR/result trong private storage không bị xóa.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <camunda:executionListener event="start">
+          <camunda:script scriptFormat="javascript">execution.setVariable('finalHrDecision', 'REJECTED');
+execution.setVariable('slaTimeoutReason', 'UPLOAD_AGAIN_SLA');</camunda:script>
+        </camunda:executionListener>
+      </bpmn:extensionElements>
+      <bpmn:outgoing>F_UploadAgainSlaReject</bpmn:outgoing>
+      <bpmn:timerEventDefinition><bpmn:timeDuration>PT5M</bpmn:timeDuration></bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
+    <bpmn:boundaryEvent attachedToRef="FinalHR" cancelActivity="true" id="FinalHRSla" name="Quá SLA quyết định cuối (5 phút)">
+      <bpmn:documentation>Hết hạn chờ HCNS quyết định cuối: kết thúc process với REJECTED. File/OCR/result trong private storage không bị xóa.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <camunda:executionListener event="start">
+          <camunda:script scriptFormat="javascript">execution.setVariable('finalHrDecision', 'REJECTED');
+execution.setVariable('slaTimeoutReason', 'FINAL_HR_SLA');</camunda:script>
+        </camunda:executionListener>
+      </bpmn:extensionElements>
+      <bpmn:outgoing>F_FinalHRSlaReject</bpmn:outgoing>
+      <bpmn:timerEventDefinition><bpmn:timeDuration>PT5M</bpmn:timeDuration></bpmn:timerEventDefinition>
     </bpmn:boundaryEvent>
     <bpmn:sequenceFlow id="F_StartSubmit" sourceRef="Start" targetRef="Submit"/>
     <bpmn:sequenceFlow id="F_SubmitValidate" sourceRef="Submit" targetRef="Validate"/>
@@ -449,6 +473,8 @@ task.setVariable('reviewStage', 'HR');</camunda:script>
     <bpmn:sequenceFlow id="F_CorrectionInvalidHR" sourceRef="CorrectionInvalid" targetRef="HRReview" name="CORRECTION_INVALID"/>
     <bpmn:sequenceFlow id="F_UserSlaEscalation" sourceRef="UserReviewSla" targetRef="HRReview" name="SLA → HR REVIEW"/>
     <bpmn:sequenceFlow id="F_HRSlaEscalation" sourceRef="HRReviewSla" targetRef="FinalHR" name="SLA → FINAL HR"/>
+    <bpmn:sequenceFlow id="F_UploadAgainSlaReject" sourceRef="UploadAgainSla" targetRef="GRejectedMerge" name="SLA 5p → REJECT"/>
+    <bpmn:sequenceFlow id="F_FinalHRSlaReject" sourceRef="FinalHRSla" targetRef="GRejectedMerge" name="SLA 5p → REJECT"/>
     <bpmn:sequenceFlow id="F_RegGateway" sourceRef="RegisterReupload" targetRef="GReupload"/>
     <bpmn:sequenceFlow id="F_ReuploadAllowed" sourceRef="GReupload" targetRef="UploadAgain" name="Còn lượt">
       <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${reuploadCount &lt;= maxReuploadAttempts}</bpmn:conditionExpression>
@@ -585,6 +611,12 @@ task.setVariable('reviewStage', 'HR');</camunda:script>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="FinalHR_di" bpmnElement="FinalHR" bioc:fill="#E3F2FD" bioc:stroke="#1565C0">
         <dc:Bounds x="2260" y="720" width="200" height="90"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="UploadAgainSla_di" bpmnElement="UploadAgainSla" bioc:fill="#FFF3E0" bioc:stroke="#EF6C00">
+        <dc:Bounds x="2427" y="602" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="FinalHRSla_di" bpmnElement="FinalHRSla" bioc:fill="#FFF3E0" bioc:stroke="#EF6C00">
+        <dc:Bounds x="2437" y="782" width="36" height="36"/>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="GFinal_di" bpmnElement="GFinal" bioc:fill="#FFFFFF" bioc:stroke="#546E7A">
         <dc:Bounds x="2520" y="740" width="50" height="50"/>
@@ -802,6 +834,18 @@ task.setVariable('reviewStage', 'HR');</camunda:script>
         <di:waypoint x="2740" y="765"/>
         <di:waypoint x="2740" y="325"/>
         <di:waypoint x="2780" y="325"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_UploadAgainSlaReject_di" bpmnElement="F_UploadAgainSlaReject" bioc:stroke="#546E7A">
+        <di:waypoint x="2445" y="638"/>
+        <di:waypoint x="2445" y="680"/>
+        <di:waypoint x="2805" y="680"/>
+        <di:waypoint x="2805" y="325"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F_FinalHRSlaReject_di" bpmnElement="F_FinalHRSlaReject" bioc:stroke="#546E7A">
+        <di:waypoint x="2455" y="818"/>
+        <di:waypoint x="2455" y="880"/>
+        <di:waypoint x="2805" y="880"/>
+        <di:waypoint x="2805" y="325"/>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="F_ApprovedUpdateHRIS_di" bpmnElement="F_ApprovedUpdateHRIS" bioc:stroke="#546E7A">
         <di:waypoint x="2830" y="125.0"/>
