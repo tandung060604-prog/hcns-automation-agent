@@ -1,251 +1,160 @@
 # VinHRIS Document AI
 
-VinHRIS là MVP xử lý tài liệu HCNS chạy local hoặc self-hosted. Hệ thống nhận
-tài liệu, chọn native parser hoặc OCR, chuẩn hóa về JSON có schema, lưu bằng
-chứng tại máy vận hành và chuyển mọi kết quả sang Human Review trước khi dùng
-trong nghiệp vụ.
+<p align="left">
+  <a href="https://github.com/tandung060604-prog/hcns-automation-agent/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/tandung060604-prog/hcns-automation-agent/ci.yml?branch=main&label=CI&style=flat-square" alt="CI status"></a>
+  <a href="https://tandung060604-prog.github.io/hcns-automation-agent/presentation/"><img src="https://img.shields.io/github/actions/workflow/status/tandung060604-prog/hcns-automation-agent/github-pages-demo.yml?branch=main&label=GitHub%20Pages&style=flat-square" alt="GitHub Pages status"></a>
+  <img src="https://img.shields.io/badge/Python-3.10%20%7C%203.12-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.10 and 3.12">
+  <img src="https://img.shields.io/badge/Node.js-22-339933?style=flat-square&logo=node.js&logoColor=white" alt="Node.js 22">
+  <img src="https://img.shields.io/badge/scope-5%20document%20types-9b1c31?style=flat-square" alt="Five document types">
+</p>
 
-> **Checkpoint bàn giao, 24/08/2026:** Demo Gate `PASS`, Cloudflare runtime
-> preflight `PASS`, GitHub Pages presentation `PASS`.
+VinHRIS là pipeline xử lý hồ sơ Hành chính - Nhân sự theo hướng **native-first, evidence-first và human-in-the-loop**. Hệ thống nhận tài liệu, chọn đường đọc phù hợp, tạo JSON có schema và chuyển kết quả qua Human Review trước khi dùng trong workflow nghiệp vụ.
 
-[Xem technical case study trên GitHub Pages](https://tandung060604-prog.github.io/hcns-automation-agent/presentation/).
-Bản bàn giao giữ tương thích với Vinext, `deploy_public.py` và baseline
-Cloudflare đã merge qua PR #44.
+<p>
+  <a href="https://tandung060604-prog.github.io/hcns-automation-agent/presentation/"><strong>Live technical case study</strong></a>
+  ·
+  <a href="https://github.com/tandung060604-prog/hcns-automation-agent/pull/47">PR closeout</a>
+  ·
+  <a href="docs/FIVE_DOC_EVALUATION.md">Benchmark protocol</a>
+</p>
 
-## Phạm vi sản phẩm cuối
+## Nhìn nhanh
 
-Sản phẩm chỉ quảng bá và tiếp nhận năm loại tài liệu sau:
+<table>
+  <tr>
+    <td width="33%"><img src="docs/assets/mentor-final/cloudflare-landing.png" alt="Trang đầu VinHRIS chạy qua Cloudflare" width="100%"></td>
+    <td width="33%"><img src="docs/assets/mentor-final/cloudflare-workflow.png" alt="Luồng template-first và Human Review" width="100%"></td>
+    <td width="33%"><img src="docs/assets/mentor-final/cloudflare-demo-run.png" alt="Demo hồ sơ đi qua pipeline" width="100%"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Product surface</sub></td>
+    <td align="center"><sub>Template-first flow</sub></td>
+    <td align="center"><sub>Human Review demo</sub></td>
+  </tr>
+</table>
 
-| Tài liệu | Mã chuẩn | Nguồn chính | Quyết định workflow |
+Ảnh được chụp từ phiên chạy Cloudflare Tunnel ngày 24/08/2026. Dữ liệu trong demo là synthetic, không chứa PII.
+
+## Phạm vi đã khóa
+
+Product surface hiện chỉ quảng bá và xử lý năm loại tài liệu đã có parser, schema và Gate đo lường:
+
+| Loại tài liệu | Mã chuẩn | Đường đọc chính | Workflow |
 |---|---|---|---|
-| Đơn nghỉ phép | `LEAVE_REQUEST` | DOCX, PDF | `MANUAL_REVIEW` |
-| Đơn tăng ca | `OVERTIME_REQUEST` | DOCX, PDF | `MANUAL_REVIEW` |
-| CV | `CV` | DOCX, PDF | `MANUAL_REVIEW` |
-| Hợp đồng thử việc | `EMPLOYMENT_CONTRACT` | DOCX, PDF | `MANUAL_REVIEW` |
-| IELTS | `CERTIFICATE` | JPG, PNG, PDF | `MANUAL_REVIEW` |
+| Đơn nghỉ phép | <code>LEAVE_REQUEST</code> | DOCX, PDF | <code>MANUAL_REVIEW</code> |
+| Đơn tăng ca | <code>OVERTIME_REQUEST</code> | DOCX, PDF | <code>MANUAL_REVIEW</code> |
+| CV | <code>CV</code> | DOCX, PDF | <code>MANUAL_REVIEW</code> |
+| Hợp đồng thử việc | <code>EMPLOYMENT_CONTRACT</code> | DOCX, PDF | <code>MANUAL_REVIEW</code> |
+| IELTS | <code>CERTIFICATE</code> | JPG, PNG, PDF | <code>MANUAL_REVIEW</code> |
 
-CCCD đã được đóng khỏi bề mặt sản phẩm với trạng thái
-`CLOSED / PAUSED / NOT_PRODUCTION_READY`. API không quảng bá, không nhận upload,
-không khởi tạo Camunda và không mount route review/download CCCD. Code, schema,
-parser và test tương thích được giữ để nghiên cứu lại sau. Hồ sơ kỹ thuật nằm tại
-[`docs/archive/CCCD_PAUSED_2026-08-24.md`](docs/archive/CCCD_PAUSED_2026-08-24.md).
+## Pipeline
 
-## Hệ thống đã hoàn thành
+<pre><code>Intake
+  -> validate extension, size, content and path
+  -> classify against the five-type allowlist
+  -> native parser for text-bearing DOCX/PDF
+  -> OCR only for image or scanned pages
+  -> template parser, schema and provenance
+  -> source preview + Human Review
+  -> Camunda receives status and opaque reference</code></pre>
 
-- Intake đa định dạng có kiểm tra extension, kích thước, nội dung và đường dẫn.
-- Native-first cho DOCX/PDF có text; OCR chỉ chạy khi nguồn thật sự cần OCR.
-- OCR backend có thể chọn `auto`, `easyocr` hoặc `paddle`; profile hiện hành ưu
-  tiên EasyOCR và giữ PaddleOCR làm rollback explicit.
-- Phân loại đóng theo allowlist năm loại; evidence `IELTS` hoặc `band score`
-  được ưu tiên thành `CERTIFICATE`, kể cả PNG có nhiễu giống giấy tờ định danh.
-- Parser theo family, schema validation, provenance, source download và preview.
-- Luồng `USER -> HR_REVIEWER -> USER`, thông báo trong ứng dụng, audit và kiểm
-  tra quyền truy cập theo vai trò/quan hệ.
-- Camunda 7 là orchestration tùy chọn. Process variables chỉ chứa scalar hoặc
-  opaque reference, không chứa raw OCR hay giá trị trích xuất nhạy cảm.
-- Website Vinext có landing page, workspace, hàng đợi HR và đường build cho
-  Cloudflare; toàn bộ tab chẩn đoán cũ được ẩn khỏi mentor surface.
+Nguyên tắc vận hành:
 
-## E2E cuối ngày
+- Native parser chạy trước OCR để giữ fidelity và giảm thời gian xử lý.
+- <code>IELTS</code> và <code>band score</code> có ưu tiên evidence để PNG chứng chỉ không bị nhận nhầm thành loại khác.
+- Raw OCR, PII và private filesystem path không đi vào Camunda process variables.
+- Confidence chỉ là tín hiệu cho review, không phải quyền tự động tiếp tục.
+- False auto-continue trong demo gate bằng <code>0</code>.
 
-E2E chạy lại ngày 24/08/2026 bằng HTTP server thật trên local và 10 fixture tổng
-hợp, hai case cho mỗi loại. Test upload file, xử lý, phân loại, tạo workflow,
-đưa sang HR, tải source và preview. Không dùng PII hoặc artifact DATA-31.
+![Sơ đồ template-first local workflow](apps/ocr_lab/web/public/assets/template-first-local-workflow.png)
 
-| Gate | Kết quả mới |
+## Gate cuối và benchmark
+
+### Demo Gate
+
+| Kiểm tra | Kết quả |
 |---|---:|
-| Process | `10/10` |
-| Phân loại đúng | `10/10` |
-| Đưa sang HR Review | `10/10` |
-| Tải source | `10/10` |
-| Preview file không phải DOCX | `6/6` |
-| IELTS PNG regression | `CERTIFICATE` |
-| Schema error | `0` |
-| False auto-continue | `0` |
-| CCCD/API boundary | `PASS` |
+| Process thành công | <code>10/10</code> |
+| Nhận đúng loại | <code>10/10</code> |
+| Gửi sang HR Review | <code>10/10</code> |
+| Tải source | <code>10/10</code> |
+| Preview file không phải DOCX | <code>6/6</code> |
+| IELTS PNG | <code>CERTIFICATE</code> |
+| Schema error | <code>0</code> |
+| False auto-continue | <code>0</code> |
 
-Leave và OT đạt `100%` phân loại và required-field extraction trên tập Gate
-tổng hợp native. Đây là Demo Gate, không phải tuyên bố accuracy production.
-
-## Các benchmark đã thực hiện
-
-### 1. Template-first cho Leave và OT
-
-Quá trình đo cũ cho thấy phần cải thiện lớn nhất đến từ đổi chiến lược extraction,
-không phải finetune model:
-
-| Checkpoint | Ảnh | PDF scan | Ý nghĩa |
-|---|---:|---:|---|
-| Paddle + parser ban đầu | `31/54` | `31/54` | Chưa đạt Gate 80% |
-| ROI/label recovery | `41/54` | `36/54` | Parser tốt hơn nhưng PDF còn yếu |
-| EasyOCR + grouping/repair | `48/54` | `45/54` | Đạt candidate Gate |
-| UAT bốn định dạng | `82/90` | `77/90` | Routing/schema đạt Gate |
-
-UAT cuối sau chọn backend:
-
-| Định dạng | Classification | Required-field exact | Schema error | Routing |
-|---|---:|---:|---:|---|
-| DOCX | `10/10` | `90/90` | `0` | Native parser |
-| PDF native | `10/10` | `90/90` | `0` | Native parser |
-| Ảnh | `10/10` | `86/90` | `0` | `10/10 MANUAL_REVIEW` |
-| PDF scan | `10/10` | `82/90` | `0` | `10/10 MANUAL_REVIEW` |
-
-Trên máy CPU local lúc đo, p95 là `23,5 giây/ảnh` và `22,6 giây/PDF scan`;
-EasyOCR cache khoảng `93,99 MiB`. Số này là benchmark lịch sử, không phải SLA.
-
-### 2. Generic IDP và parser recovery
-
-Phase 15 trên 25 tài liệu synthetic, 31 trang và 1.025 crop đạt classification
-`100%`, Field EM `30,92%`, completeness `51,39%`, Field CER `74,81%`. Phase 16
-giữ nguyên recognition nhưng cải thiện parser, đưa tổng Field EM lên `37,50%`,
-completeness `65,67%` và CER xuống `60,30%`.
-
-Kết quả này chứng minh parser/layout là bottleneck quan trọng, đồng thời cho thấy
-generic full-page OCR chưa đủ an toàn để thay route template-first. Artifact
-legacy Phase 17 đã retire và không được dùng cho promotion.
-
-### 3. DATA-31 cho Contract, CV và IELTS
-
-Ground Truth không bị sửa hoặc retune. Aggregate development đã khóa:
+### Development evidence
 
 | Family | Strict | Accepted |
 |---|---:|---:|
-| Contract | `42/44` | không công bố riêng |
-| CV | `42/45` | không công bố riêng |
-| IELTS | `20/20` | `20/20` |
-| **Tổng** | **`104/109`** | **`108/109`** |
+| Contract | <code>42/44</code> | - |
+| CV | <code>42/45</code> | - |
+| IELTS | <code>20/20</code> | <code>20/20</code> |
+| **Tổng DATA-31** | **<code>104/109</code>** | **<code>108/109</code>** |
 
-Schema errors và sensitive false acceptance đều bằng `0`. Gate yêu cầu
-`105/109` strict và `109/109` accepted, nên DATA-31 vẫn `HOLD`. Đây là development
-evidence, không phải held-out độc lập.
+DATA-31 là development evidence đã khóa checksum, không phải held-out độc lập. Không sửa Ground Truth để làm đẹp kết quả. Khi mở lại benchmark, protocol yêu cầu group-aware split, prediction-blind review, strict EM, accepted comparison, token F1, CER/WER, field presence, calibration, p95 latency và Wilson 95% CI. Xem [FIVE_DOC_EVALUATION.md](docs/FIVE_DOC_EVALUATION.md).
 
-### 4. Corpus năm loại được owner cho phép
+## Kết quả kiểm thử
 
-Snapshot private `2026-08-21`, commit dataset `94b8e50`, có `103` tài liệu,
-`131` trang và `103/103` hash khớp manifest:
-
-| Nhánh | Tài liệu | Trang |
-|---|---:|---:|
-| DOCX native | 45 | 45 |
-| PDF text native | 29 | 43 |
-| PDF scan OCR | 14 | 28 |
-| Image OCR | 15 | 15 |
-| **Tổng** | **103** | **131** |
-
-Đã khóa 74 business groups vào split `62 development / 20 validation / 21
-held-out`, tạo sidecar prediction-blind gồm 1.307 field slots và 43 trang OCR.
-Năm Contract development có 70 giá trị khớp source hash từ GT lịch sử, nhưng
-chỉ là prefill cần đối chiếu lại nguồn. Hai match thuộc validation/held-out bị
-loại để tránh leakage.
-
-Sidecar vẫn `DRAFT`, chưa có hai lượt review độc lập và chưa seal. Vì vậy field
-EM, CER và WER trên 103 tài liệu là **`NOT MEASURED`**. Các task review/baseline/
-finetune được chuyển sang `PAUSED`, không còn task READY trong dự án kết thúc này.
-Protocol đầy đủ vẫn được lưu tại
-[`docs/FIVE_DOC_EVALUATION.md`](docs/FIVE_DOC_EVALUATION.md) để có thể mở lại.
-
-## Hệ thống đo lường đã khóa
-
-Nếu dự án được mở lại, cùng một manifest và split phải đo:
-
-- operational: process, accuracy/macro-F1, precision/recall theo family,
-  confusion matrix, schema, source/preview và Human Review routing;
-- extraction: strict EM, accepted comparison, token F1, required-field presence,
-  hallucination và sensitive false acceptance;
-- OCR-only: CER, WER và field EM chỉ trên 43 trang OCR có transcription GT;
-- calibration: reliability và risk-coverage, không dùng confidence thô để
-  tự động chấp nhận;
-- performance: cold/warm p50, p95, p99, peak RSS và technical failure rate;
-- statistics: Wilson 95% CI, paired bootstrap 10.000 mẫu và McNemar cho
-  classification ghép cặp.
-
-Held-out chỉ được evaluate một lần sau khi khóa candidate. Không thay Ground
-Truth theo prediction và không trộn native pages vào metric OCR.
-
-## Bài học rút ra
-
-1. **Native-first hiệu quả hơn OCR mọi nơi.** DOCX và PDF có text nên được parse
-   trực tiếp để giữ fidelity, tốc độ và khả năng truy vết.
-2. **Classification tốt không đồng nghĩa extraction tốt.** Generic IDP từng đạt
-   classification cao nhưng Field EM thấp; hai gate phải tách riêng.
-3. **Parser, ROI và schema thường có ROI cao hơn finetune sớm.** Phần lớn gain
-   đến từ label boundary, grouping, normalization và semantic policy.
-4. **Confidence không phải correctness.** Mọi OCR source vẫn phải Human Review;
-   false auto-continue bằng 0 là một safety gate độc lập.
-5. **Ground Truth phải prediction-blind và chống leakage.** Hash, group-aware
-   split, reviewer độc lập và evaluate-once bảo vệ benchmark khỏi overfit.
-6. **Không đạt Gate cũng là kết quả kỹ thuật.** CCCD được đóng đúng lúc vì OCR
-   địa chỉ và DER chưa an toàn, thay vì hạ chuẩn để kịp demo.
-7. **Demo Gate và Production Gate phải nói riêng.** Hệ thống trình diễn được
-   luồng end-to-end, nhưng chưa đủ bằng chứng để công khai dữ liệu thật.
+| Lớp kiểm tra | Kết quả |
+|---|---:|
+| Python test suite | <code>616 passed</code> |
+| Frontend build và rendered tests | <code>16/16</code> |
+| Ruff | <code>PASS</code> |
+| mypy Python 3.10 và 3.12 | <code>PASS</code> |
+| ESLint | <code>0 errors</code> |
+| npm audit | <code>0 vulnerabilities</code> |
+| Repository hygiene | <code>PASS</code> |
+| Cloudflare Pages deploy | <code>PASS</code> |
 
 ## Chạy local
 
-Yêu cầu: Python 3.10+, Node.js 22.13+ và Docker nếu chạy Camunda.
+Yêu cầu: Python 3.10+, Node.js 22.13+ và Docker nếu cần Camunda.
 
-```bash
-python3 -m venv .venv
+<pre><code>python3 -m venv .venv
 .venv/bin/pip install -e ".[api,dev,easyocr]"
 npm --prefix apps/ocr_lab/web ci
-mkdir -p "$HOME/private-data"
 
-# Website + API, không Camunda
-python run_all_in_one.py --data-root "$HOME/private-data" --ocr-backend auto --no-worker
+python run_all_in_one.py --data-root ./private-data --ocr-backend auto --no-worker</code></pre>
 
-# Website + API + Camunda/worker
-python run_all_in_one.py --data-root "$HOME/private-data" --ocr-backend auto --with-camunda
-```
+Mở <code>http://localhost:3000/workspace</code>. Tài khoản demo cố định chỉ dùng với dữ liệu synthetic:
 
-Mở `http://localhost:3000/workspace`. Dừng launcher bằng `Ctrl+C`.
-
-Tài khoản demo cố định: `user/user123`, `hr/hr123`, `admin/admin123`. Chỉ dùng
-với dữ liệu tổng hợp hoặc dữ liệu đã được phép sử dụng.
+| Vai trò | Username | Password |
+|---|---|---|
+| User | <code>user</code> | <code>user123</code> |
+| HR reviewer | <code>hr</code> | <code>hr123</code> |
+| Admin | <code>admin</code> | <code>admin123</code> |
 
 ## Kiểm thử bàn giao
 
-```powershell
-$env:PYTHONPATH=(Resolve-Path 'src').Path
-python -m pytest tests/test_template_first_api.py::test_five_type_demo_gate_processes_submits_and_serves_ten_cases -q
+<pre><code>$env:PYTHONPATH=(Resolve-Path 'src').Path
 python -m pytest -q
-ruff check src tests scripts apps/ocr_lab/api/canonical_phase_metrics.py apps/ocr_lab/api/local_server_security.py apps/ocr_lab/api/phase14_review_store.py apps/ocr_lab/api/upload_safety.py
+ruff check src tests scripts
 mypy --python-version 3.10 src
 mypy --python-version 3.12 src
 python -m compileall -q apps/ocr_lab/api
 python scripts/check_repository.py
 npm --prefix apps/ocr_lab/web test
 npm --prefix apps/ocr_lab/web run lint
-npm --prefix apps/ocr_lab/web audit --omit=dev
-```
+npm --prefix apps/ocr_lab/web audit --omit=dev</code></pre>
 
-Kết quả checkpoint: E2E gate `PASS`; frontend `16/16`; Ruff, mypy 3.10/3.12,
-compileall và repository hygiene `PASS`; ESLint `0 errors`, 24 warning lịch sử;
-npm audit `0 vulnerabilities`. Full Python rerun sạch `616 passed` trong
-`66,82 giây`; một Windows file-lock tạm thời ở lần chạy trước không tái hiện và
-test liên quan cũng PASS khi chạy cô lập.
+## Deploy và rollback
 
-## Cloudflare và rollback
+GitHub Pages deploy static demo và technical case study tại:
 
-`deploy_public.py` tạo Quick Tunnel cho Web/API và không công khai Camunda.
-Quick Tunnel không có access control phù hợp cho production, URL thay đổi sau
-mỗi lần chạy và tuyệt đối không dùng với PII thật. Cloudflare Pages/Workers chỉ
-phù hợp frontend/edge, không thay thế máy OCR worker hoặc Camunda.
+<https://tandung060604-prog.github.io/hcns-automation-agent/presentation/>
 
-GitHub Pages chỉ deploy technical case study và static demo, không chứa OCR
-worker, Camunda hay dữ liệu người dùng. Với runtime Quick Tunnel, kiểm tra
-`/health`, `/workspace`, năm template và một vòng Human Review. Nếu smoke thất
-bại, dừng tunnel/process và revert merge commit; không mở lại route đã pause
-bằng runtime flag.
+<code>deploy_public.py</code> tạo Quick Tunnel cho Web/API và không công khai Camunda. Quick Tunnel không có access control phù hợp cho production, URL thay đổi sau mỗi lần chạy và tuyệt đối không dùng với PII thật. Nếu smoke fail, dừng tunnel/process và revert merge commit.
 
-## Tài liệu bàn giao
+## Tài liệu
 
-- [Trang thuyết trình mentor](docs/MENTOR_FINAL_PRESENTATION.html)
+- [Technical case study cho mentor](docs/MENTOR_FINAL_PRESENTATION.html)
+- [Benchmark protocol](docs/FIVE_DOC_EVALUATION.md)
+- [Model và OCR policy](docs/FIVE_DOC_MODEL_GUIDE.md)
 - [Báo cáo Gate](docs/REPORT.md)
-- [Evaluation và metric protocol](docs/FIVE_DOC_EVALUATION.md)
-- [Model/OCR policy](docs/FIVE_DOC_MODEL_GUIDE.md)
-- [Vận hành và triển khai](docs/LOCAL_OPS_AND_DEPLOY.md)
 - [Kiến trúc](docs/ARCHITECTURE.md)
+- [Vận hành và triển khai](docs/LOCAL_OPS_AND_DEPLOY.md)
 - [An toàn dữ liệu](docs/DATA_SECURITY.md)
 - [Project state](docs/PROJECT_STATE.md)
 
-Không lưu raw document, raw OCR, Ground Truth, model weights, PII, secret hoặc
-đường dẫn dữ liệu private trong Git.
+Không lưu raw document, raw OCR, Ground Truth, model weights, PII, secret hoặc private path trong Git.
