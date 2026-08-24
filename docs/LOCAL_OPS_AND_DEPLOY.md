@@ -1,6 +1,11 @@
 # Hướng dẫn sử dụng và vận hành VinHRIS
 
-Tài liệu này áp dụng cho MVP trên nhánh `feat/deploy-cloudflare`: chạy local, dùng website, nối Camunda và mở demo ngắn hạn qua Cloudflare Quick Tunnel.
+Tài liệu này áp dụng cho MVP năm loại trên `main`: Đơn nghỉ phép, Đơn tăng ca,
+CV, Hợp đồng thử việc và IELTS. Hướng dẫn bao gồm chạy local, dùng website, nối
+Camunda và mở demo ngắn hạn qua Cloudflare Quick Tunnel.
+
+**Demo Gate: PASS. Production Gate: HOLD.** Chỉ upload dữ liệu tổng hợp hoặc
+dữ liệu đã được phép sử dụng; mọi hồ sơ phải đi Human Review.
 
 ## 1. Mô hình vận hành
 

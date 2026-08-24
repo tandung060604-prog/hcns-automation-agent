@@ -1,32 +1,58 @@
 # Project State
 
-Current milestone: PR #44 Cloudflare/MVP đã merge vào `main`
-Checkpoint task: `DATA-31-QUALITY-RECOVERY-R8`
-Next action: giữ CAM-001 blocked theo quality gate; chọn P0 task kế tiếp sau khi review backlog
+Current milestone: `PROJECT-CLOSEOUT`
+Checkpoint task: `FINAL-README-E2E-MENTOR-HANDOFF`
+Next READY task: `NONE`
+Next action: owner reviews and commits/pushes the completed handoff; deployment stays blocked
 Archive: `docs/archive/PROJECT_STATE_HISTORY_2026-08-20.md`
 
-Repository:
-- Active product branch: `main` (MVP demo + Cloudflare deploy đã tích hợp).
-- PR #44 `feat/deploy-cloudflare` → `main` đã merge tại `1b3ffc0b161a1fbb009ad7b8ddc88c3e3549910f` (2026-08-21).
-- Nhánh tính năng vẫn giữ ở `1434b07` và đã đồng bộ với `origin/feat/deploy-cloudflare`; chỉ có checkpoint docs đang được ghi nhận ở nhánh tracking hiện tại.
+- Date: `2026-08-24`
+- Branch: `codex/five-doc-demo-gate`
+- HEAD: `bc6e0692e66a98a6180c0ad37c35c20cd7f068f7`
+- Deploy/commit/push performed: `NO / NO / NO`
 
-## Verified current result
+## Final product scope
 
-- DATA-31 private R7 (from `main`): 13/13 documents, Template-first + EasyOCR,
-  parser `structured-hr/family-layout/2.2.8`; metrics `104/109` strict / `108/109` accepted.
-- Unified Contract / CV / IELTS parser path via `src/hcns_agent/templates/structured_hr.py`.
-- Downloadable blanks under `apps/ocr_lab/web/public/templates/`:
-  `cv-v2.docx`, `probation-contract-v2.docx`, `leave-request-v1.docx`,
-  `overtime-request-v1.docx`. IELTS uses PDF/image scan (no blank DOCX).
-- Local product runtime remains Template-first + EasyOCR; Paddle is explicit rollback.
-- MVP demo (this branch) remains the primary surface: login/RBAC, upload-first scan,
-  HR queue, in-app notification, history/evidence archive, Cloudflare public deploy.
-- Camunda upload types include Leave, OT, CV, CERTIFICATE (IELTS), EMPLOYMENT_CONTRACT.
-- PR #44 verification: Python 3.10, Python 3.12 và frontend CI đều đạt; không có review/comment thread tồn đọng.
+The product supports exactly Leave, OT, CV, probation Contract and IELTS.
+Every upload continues to Human Review. CCCD is
+`CLOSED / PAUSED / NOT_PRODUCTION_READY`, has no reachable product API route
+and no READY task. Compatibility code and historical evidence remain archived.
 
-## Residual / notes
+## Final verified Gate
 
-- DATA-31 gate still HOLD vs `105/109` strict on main quality track.
-- R8 decision A đã ghi nhận: `job_title` tiếp tục ưu tiên `role_title` cho downstream; `professional_title` và `role_title` giữ additive để HR đối chiếu. Không sửa parser/Ground Truth theo tài liệu cụ thể.
-- DATA-31 gate vẫn HOLD ở `104/109` strict và `108/109` accepted; CAM-001 chưa được mở.
-- Formal Camunda promotion and real HRIS remain out of scope.
+- Synthetic E2E: `10/10` processed, classified, submitted to HR review and
+  served from source; preview `6/6` non-DOCX.
+- IELTS PNG with identity-like noise: `CERTIFICATE`.
+- Leave/OT native Gate: classification and required fields `100%`.
+- Schema errors `0`; false auto-continue `0`; CCCD/API boundary PASS.
+- Frontend build/render `16/16`; ESLint `0 errors`, 24 warnings; npm production
+  audit `0 vulnerabilities`.
+- Ruff, mypy Python 3.10/3.12, compileall and repository hygiene PASS.
+
+DATA-31 remains unchanged development evidence: `104/109` strict, `108/109`
+accepted; Contract `42/44`, CV `42/45`, IELTS `20/20`; schema errors and
+sensitive false acceptances `0`.
+
+## Private benchmark boundary
+
+The owner-authorized snapshot has `103` documents / `131` pages and `103/103`
+manifest hashes valid. Its `74` business groups are frozen into `62/20/21`.
+The prediction-blind sidecar contains `1,307` field slots and `43` OCR pages,
+but remains `DRAFT`; historical Contract prefills are unconfirmed suggestions.
+
+Review, baseline, tuning and evaluate-once tasks are `PAUSED`. Private field
+EM/CER/WER are `NOT MEASURED`; no production claim may be derived from the
+prepared bundle.
+
+**Demo Gate: PASS. Private Dataset Gate: NOT MEASURED. Cloudflare: BLOCKED.
+Production Gate: HOLD.**
+
+## Final artifacts
+
+- Root `README.md`: final system, history, metrics, lessons and operations.
+- `docs/MENTOR_FINAL_PRESENTATION.html`: standalone mentor presentation.
+- `docs/REPORT.md`: current E2E and validation evidence.
+- `docs/FIVE_DOC_EVALUATION.md`: retained protocol if the project is reopened.
+
+Owner may review and commit/push this handoff. Do not deploy Cloudflare unless
+the private benchmark is independently reviewed, sealed and passes every Gate.

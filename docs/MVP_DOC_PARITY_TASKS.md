@@ -1,31 +1,31 @@
-# MVP document parity — task list
+# MVP document parity — five-type Gate
 
-Scope: CV · Contract · IELTS · Leave · OT · CCCD  
-Data: `vinhris-document-ai-dataset-main/data`  
-Goal: cùng pipeline (scan → form → nộp HR → xem gốc → duyệt); khác nhau chỉ OCR vs extract native.
+Scope: Leave · OT · CV · probation Contract · IELTS
 
-## Audit (2026-08-21)
+Goal: one safe flow for every active type: process → inspect → submit to HR →
+preview/download source → Human Review.
 
-| Loại | Dataset | Scan | Nộp HR | Xem gốc | Ghi chú |
-|------|---------|------|--------|---------|---------|
-| Leave DOCX/PDF | leave_request | OK | OK | source DOCX / preview PDF | Native extract |
-| OT DOCX/PDF | overtime_request | OK | OK | OK | Native extract |
-| CV DOCX/PDF text | cvs | OK | OK | OK | Structured-hr |
-| CV PDF scan (raster) | tmp/cv-016-scan.pdf | OK | OK | OK | OCR path |
-| Contract DOCX/PDF | contracts | OK | OK | source DOCX / preview PDF | Structured-hr |
-| IELTS JPG/PNG | ielts | OK | OK | preview image | OCR |
-| CCCD JPG | cccd | OK | OK | preview image | OCR + parser mới |
+## Gate checklist (2026-08-24)
 
-## Tasks
+| Check | Result |
+|---|---:|
+| Active types advertised by API | 5/5 |
+| Synthetic cases processed | 10/10 |
+| Correct classification | 10/10 |
+| Submitted to HR review | 10/10 |
+| Source download | 10/10 |
+| Preview for non-DOCX cases | 6/6 |
+| IELTS PNG classification regression | `CERTIFICATE` |
+| Schema errors | 0 |
+| False auto-continue | 0 |
 
-1. [x] **CCCD detect + submit** — anchors OCR-robust, `CitizenIdFrontParser`, `IDENTITY_CARD` vào Camunda upload + label VN
-2. [x] **Xem tài liệu gốc** — preview ảnh/PDF; DOCX → tải source; archive fallback cho HR; Content-Type ổn định
-3. [x] **CV PDF OCR** — PDF text & PDF scan (raster) process OK với paddle
-4. [x] **Parity UX** — copy upload nhắc CCCD; field labels CCCD; cùng flow HR
-5. [x] **Smoke dataset** — leave/OT/CV/contract/IELTS/CCCD: process → start → HR preview/source
+## Completed work
 
-## Notes
+1. [x] Lock the product/API allowlist to the five supported types.
+2. [x] Keep DOCX source download and PDF/image preview behavior consistent.
+3. [x] Give IELTS/band-score evidence priority as `CERTIFICATE`.
+4. [x] Keep every demo workflow on Human Review.
+5. [x] Add a ten-case regression across DOCX, PDF, JPG and PNG.
+6. [x] Preserve Cloudflare/Vinext compatibility without deploying from this change.
 
-- OCR CCCD dùng latin recognizer → chữ VN méo; detect dựa fuzzy + variant anchors.
-- DOCX không xem inline trên browser (415 preview) — UI tải file gốc.
-- API cần restart sau đổi registry/parser (`HCNS_TEMPLATE_OCR_BACKEND=paddle`).
+**Demo Gate: PASS. Production Gate: HOLD.**

@@ -17,20 +17,21 @@ Chỉ đọc các file cần cho tác vụ:
 
 | Tác vụ | Chỉ đọc thêm |
 |---|---|
-| OCR/model | `docs/MODEL_GUIDE.md`, `docs/OCR_METHODS_AND_METRICS.md`, `src/hcns_agent/ports/ocr.py` |
+| OCR/model | `docs/FIVE_DOC_MODEL_GUIDE.md`, `docs/FIVE_DOC_OCR_METHODS_AND_METRICS.md`, `src/hcns_agent/ports/ocr.py` |
 | Intake/parser | `docs/ARCHITECTURE.md`, ADR-0002, `tests/AGENTS.md` |
-| Classification/extraction | ADR-0003, `schemas/`, `docs/EVALUATION.md` |
+| Classification/extraction | ADR-0003, `schemas/`, `docs/FIVE_DOC_EVALUATION.md` |
 | Workflow/HITL | `docs/WORKFLOWS.md`, `docs/HUMAN_IN_THE_LOOP.md` |
 | Camunda 7 integration | `docs/CAMUNDA_MVP_V2_INTEGRATION_PLAN.md`, ADR-0002 |
 | Template-first MVP | `docs/TEMPLATE_FIRST_PHASE1_PLAN.md`, `docs/TEMPLATE_FIRST_PHASE1_REPORT.md` |
 | Website/RBAC/deploy | `Plan.md`, `docs/ARCHITECTURE.md`, `docs/WORKFLOWS.md`, `docs/DATA_SECURITY.md` |
 | Kiến trúc | `docs/ARCHITECTURE.md`, ADR liên quan |
 | Schema | `schemas/`, `docs/DATA_SECURITY.md` |
-| Job-title schema/ADR | `docs/adr/0007-job-title-schema-decision.md`, `schemas/`, `docs/EVALUATION.md` |
-| Test/benchmark | `docs/EVALUATION.md`, `docs/adr/0006-ocr-acc-001-dataset-split.md`, `tests/AGENTS.md` |
+| Job-title schema/ADR | `docs/adr/0007-job-title-schema-decision.md`, `schemas/`, `docs/FIVE_DOC_EVALUATION.md` |
+| Test/benchmark | `docs/FIVE_DOC_EVALUATION.md`, `docs/adr/0006-ocr-acc-001-dataset-split.md`, `tests/AGENTS.md` |
 | Tài liệu | `docs/AGENTS.md` |
 | Trạng thái và handoff | `docs/README.md`, `docs/PROJECT_STATE.md`, `docs/BACKLOG.md`, `docs/HANDOFF.md` |
-| Báo cáo tiến độ mentor | `docs/MENTOR_CAMUNDA_HITL_REPORT.md`, `docs/MENTOR_4_DAY_PROGRESS_REPORT.md`, `docs/EVALUATION.md` |
+| Báo cáo tiến độ mentor | `docs/MENTOR_FINAL_PRESENTATION.html`, `docs/MENTOR_CAMUNDA_HITL_REPORT.md`, `docs/FIVE_DOC_EVALUATION.md` |
+| CCCD lịch sử/tái mở | `docs/archive/CCCD_PAUSED_2026-08-24.md` |
 
 Không quét toàn repository, dataset, output OCR hoặc `node_modules`.
 

@@ -41,7 +41,7 @@ Camunda 7 adapter đã có whitelist process variables và không nhận raw doc
 - DOCX có thể chia một câu thành nhiều XML run; detector/parser phải làm việc trên
   `CanonicalDocument`, không phụ thuộc filename hay một run riêng lẻ.
 - API cũ đang phục vụ OCR Lab; route mới không được thay đổi route `/user/*`.
-- Worktree đang có thay đổi Phase 11.6/CCCD; task này không sửa các file đó.
+- Worktree đang có thay đổi ngoài scope; task này không sửa các file đó.
 - Trường không có trong biểu mẫu phải giữ `null`; mâu thuẫn hoặc nhiều candidate phải
   chuyển `MANUAL_REVIEW`.
 

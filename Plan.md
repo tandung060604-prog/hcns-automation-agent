@@ -62,7 +62,7 @@ không tạo văn bản mới rồi OCR lại.
 ### 2.1 Hệ thống đã có
 
 - Intake an toàn cho DOCX, PDF text, PDF scan, ảnh và các định dạng native khác.
-- Sáu nhóm active: CV, IELTS, probation contract, leave, overtime và CCCD mặt trước.
+- Năm nhóm active: CV, IELTS, probation contract, leave và overtime.
   Template registry và `config/template_version_manifest.json` đều đang
   `FROZEN_V2`; template CV/IELTS/probation có alias v1 -> v2.
 - Template/parser/schema versioned, provenance và quality gate review-first.
@@ -224,7 +224,7 @@ migrate/reconfirm; không âm thầm đổi nội dung đã được User xác n
 
 ### 4.2 Tải tài liệu lên
 
-CV, IELTS, probation contract, CCCD mặt trước và file scan tiếp tục dùng intake hiện có:
+CV, IELTS, probation contract và file scan trong năm nhóm active tiếp tục dùng intake hiện có:
 
 1. Kiểm tra extension, MIME, magic bytes, size/page/ZIP safety.
 2. Lưu file vào encrypted private storage trước khi tạo job.
@@ -484,7 +484,7 @@ cùng Compose, không sửa lại code.
 
 - VPS x86 8 GB, deploy từ protected `main`, TLS/firewall/backup/monitoring.
 - Đo RAM/CPU/queue latency/cost trên synthetic workload trước.
-- Mở overtime sau leave gate; CV/IELTS/contract/CCCD vẫn upload + review-only theo gate.
+- Mở overtime sau leave gate; CV/IELTS/contract vẫn upload + review-only theo gate.
 - Chỉ UAT dữ liệu thật sau phê duyệt privacy/retention/region.
 
 Gate: restore pass, no critical vulnerability, no PII logs, budget alert hoạt động và

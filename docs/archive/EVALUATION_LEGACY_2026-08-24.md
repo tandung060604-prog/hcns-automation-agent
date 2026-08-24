@@ -95,7 +95,7 @@ diacritics. No private value, document-specific rule or OCR engine was added.
 | Manual review | `7/7` | `7/7` | `0` |
 
 The aggregate-only report is private at
-`D:\document_ai_hr_dataset\.reviews\PDF-001C\pdf001d-final.json`.
+`<private-review-root>/PDF-001C/pdf001d-final.json`.
 OCR-recognition mismatches fell from `10` to `0`; the remaining strict
 mismatches are normalization and job-title boundary cases under the locked
 professional-title policy and the cohort's role-title Ground Truth. Strict quality is `79.6%`, below the 80%
@@ -109,7 +109,7 @@ The fixed seven-scan cohort was replayed with the current parser and a
 read-only role-first counterfactual. Both candidate labels were available in
 six documents; one had only a professional-title candidate. The aggregate-only
 report is private at
-`D:\document_ai_hr_dataset\.reviews\PDF-001C\pdf001e-job-title-policy.json`.
+`<private-review-root>/PDF-001C/pdf001e-job-title-policy.json`.
 
 | Policy | Strict exact | Accepted | Contract 23 strict exact |
 |---|---:|---:|---:|
@@ -129,7 +129,7 @@ authorized PDF pages. Each source visibly contains both a professional title
 and a staffed role/position, with a management clause following the role. The
 role title aligns with Ground Truth in `5/5`; no field is missing and no visual
 OCR ambiguity was found. The aggregate-only review is private at
-`D:\document_ai_hr_dataset\.reviews\PDF-001F\pdf001f-independent-business-review.json`.
+`<private-review-root>/PDF-001F/pdf001f-independent-business-review.json`.
 
 Contract 23 is the non-regression anchor and its Ground Truth selects the
 professional title. Therefore the fixed cohort does not define one consistent
@@ -163,9 +163,9 @@ not an OCR recovery defect. The recommended resolution is separate
   | Manual review | `7/7` |
 
   Aggregate-only evidence is private at
-  `D:\document_ai_hr_dataset\.reviews\PDF-001G\pdf001g-schema-replay.json`.
+  `<private-review-root>/PDF-001G/pdf001g-schema-replay.json`.
   Contract 23 parity is private at
-  `D:\document_ai_hr_dataset\.reviews\PDF-001G\contract23-parity.json`;
+  `<private-review-root>/PDF-001G/contract23-parity.json`;
   all boolean checks pass, with no raw values, OCR text or source paths.
   DATA-29/DATA-31 historical reports and Ground Truth remain unchanged. The
   next gate is the DATA-31 schema-qualified replay; CAM-001 is still blocked.
@@ -193,7 +193,7 @@ not an OCR recovery defect. The recommended resolution is separate
   `126/126` accepted, so no promotion or Camunda process was allowed.
 
   The aggregate-only summary is private at
-  `D:\document_ai_hr_dataset\.reviews\PDF-001H\template-first-v2\schema-replay-summary.json`.
+  `<private-review-root>/PDF-001H/template-first-v2/schema-replay-summary.json`.
   Its safety flags report no raw field values, OCR text or source paths; the
   private prediction/report remain outside Git. Next is
   `PDF-001I-DATA31-QUALITY-RECOVERY`; CAM-001 remains blocked.
@@ -221,7 +221,7 @@ not an OCR recovery defect. The recommended resolution is separate
   Ground Truth as schema/coverage issues; no speculative mapping was promoted.
 
   The final private summary is at
-  `D:\document_ai_hr_dataset\.reviews\PDF-001I\template-first-v4\schema-replay-summary.json`.
+  `<private-review-root>/PDF-001I/template-first-v4/schema-replay-summary.json`.
   It reports parser `2.2.1`, no raw values/OCR/source paths, no Ground Truth
   rewrite and promotion disabled. GT coverage is `78/126` populated and
   `48/126` empty. The gate remains `121/126` strict plus
@@ -293,7 +293,7 @@ only (`promotionAllowed=false`, no raw field/OCR/path/ID data).
 
 The quality slice is one real authorized PDF_SCAN document, so this is a local
 gate result and not a production generalization claim. Private evidence:
-`C:\tmp\pdf001-template-scan-report-20260814-v6.json`.
+`<temporary-root>/pdf001-template-scan-report-20260814-v6.json`.
 
 ## ALG-002 canonical parser replay (2026-08-14)
 
@@ -447,7 +447,7 @@ parser regression `0`, and scan `5/5 MANUAL_REVIEW`. Five CV `experience`
 fields remain accepted-partial. The DATA-20 development gate is `PASS`, while
 fallback remains disabled at `3.3334pp` fixed-scan improvement versus the
 required `10pp`. Aggregate-only artifact:
-`C:\tmp\data29-cv-residual-recovery-20260810.json`.
+`<temporary-root>/data29-cv-residual-recovery-20260810.json`.
 
 > Lưu ý: phần benchmark held-out 18 tài liệu ở cuối file là báo cáo lịch sử của
 > corpus đã retire. Corpus, route dashboard và script Phase 16 không còn được
@@ -585,7 +585,7 @@ errors `0`, sensitive false acceptance `0`, parser regression `0`, scan manual
 review `5/5`, and false auto-continue `0`. Fallback and production promotion
 remain disabled because fixed-scan improvement is `3.33pp`, below the `10pp`
 threshold. The aggregate delivery artifact is private at
-`C:\\tmp\\data27d-development-delivery-20260810.json`; it contains no raw
+`<temporary-root>/data27d-development-delivery-20260810.json`; it contains no raw
 document values. This is a development handoff, not an independent held-out
 or evaluate-once result.
 
@@ -607,7 +607,7 @@ The five scan/image documents remain `MANUAL_REVIEW`; fallback and promotion
 remain disabled.
 
 Aggregate-only handoff artifact:
-`C:\\tmp\\data28-local-review-handoff-20260810.json`. This checkpoint does not
+`<temporary-root>/data28-local-review-handoff-20260810.json`. This checkpoint does not
 modify DATA-24, open DATA-27, or run evaluate-once.
 
 ### DATA-30A prediction-only localhost review

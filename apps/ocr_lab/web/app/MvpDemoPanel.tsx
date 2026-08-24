@@ -239,7 +239,7 @@ const FIELD_LABELS: Record<string, string> = {
   employer_name: "Bên A (công ty)",
   employer_representative: "Người đại diện",
   employee_name: "Bên B (nhân viên)",
-  employee_id_number: "CMND/CCCD",
+  employee_id_number: "Số giấy tờ nhân viên",
   professional_title: "Chức danh chuyên môn",
   role_title: "Chức danh vai trò",
   job_title: "Chức danh công việc",
@@ -247,14 +247,6 @@ const FIELD_LABELS: Record<string, string> = {
   weekly_hours: "Giờ/tuần",
   probation_salary_monthly: "Lương thử việc",
   allowances_summary: "Phụ cấp",
-  // CCCD / identity card
-  idNumber: "Số CCCD",
-  fullName: "Họ và tên",
-  dateOfBirth: "Ngày sinh",
-  sex: "Giới tính",
-  nationality: "Quốc tịch",
-  placeOfOrigin: "Quê quán",
-  placeOfResidence: "Nơi thường trú",
 };
 
 const DEMO_TEMPLATE_DOWNLOADS = [
@@ -1209,7 +1201,7 @@ export default function MvpDemoPanel({
                 <p className="mvp-kicker">Quét tài liệu</p>
                 <h3>Nộp đơn từ file đã có</h3>
                 <p className="mvp-muted">
-                  Upload DOCX/PDF/ảnh → nhận diện Leave / OT / CV / Hợp đồng / IELTS / CCCD → chỉnh form → nộp HR.
+                  Upload DOCX/PDF/ảnh → nhận diện Leave / OT / CV / Hợp đồng / IELTS → chỉnh form → nộp HR.
                 </p>
               </header>
               <div className="mvp-pad mvp-stack">

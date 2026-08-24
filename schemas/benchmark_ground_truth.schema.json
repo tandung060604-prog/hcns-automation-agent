@@ -188,6 +188,7 @@
         "CONTRACT_APPENDIX",
         "HR_DECISION",
         "LEAVE_REQUEST",
+        "OVERTIME_REQUEST",
         "BUSINESS_TRIP_REQUEST",
         "PAYROLL",
         "CERTIFICATE",

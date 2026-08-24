@@ -7,9 +7,10 @@ liên kết ổn định. Không đổi tên tài liệu lịch sử nếu khôn
 
 | Tài liệu | Vai trò | Khi cập nhật |
 |---|---|---|
+| [MENTOR_FINAL_PRESENTATION.html](MENTOR_FINAL_PRESENTATION.html) | Bài thuyết trình tổng kết dự án, metric và lessons learned | Checkpoint cuối |
 | [REPORT.md](REPORT.md) | Smoke 1 mẫu/định dạng trên dataset VinHRIS | Sau mỗi đợt smoke |
 | [LOCAL_OPS_AND_DEPLOY.md](LOCAL_OPS_AND_DEPLOY.md) | Website, chạy local, Camunda, tunnel, duy trì | Khi đổi cách start/deploy |
-| [MVP_DOC_PARITY_TASKS.md](MVP_DOC_PARITY_TASKS.md) | Checklist parity Leave/OT/CV/Contract/IELTS/CCCD | Khi đóng task parity |
+| [MVP_DOC_PARITY_TASKS.md](MVP_DOC_PARITY_TASKS.md) | Checklist Gate năm loại Leave/OT/CV/Contract/IELTS | Khi đóng task parity |
 
 ## Điều hành dự án
 
@@ -26,11 +27,10 @@ liên kết ổn định. Không đổi tên tài liệu lịch sử nếu khôn
 
 | Tài liệu | Vai trò |
 |---|---|
-| [MODEL_GUIDE.md](MODEL_GUIDE.md) | Model, crop, policy và promotion gate |
-| [OCR_METHODS_AND_METRICS.md](OCR_METHODS_AND_METRICS.md) | Toàn bộ phương pháp OCR đã thử và metric theo từng phase/dataset |
-| [EVALUATION.md](EVALUATION.md) | Metric, benchmark và cách đọc kết quả |
+| [FIVE_DOC_MODEL_GUIDE.md](FIVE_DOC_MODEL_GUIDE.md) | Model, OCR policy và promotion gate năm loại |
+| [FIVE_DOC_OCR_METHODS_AND_METRICS.md](FIVE_DOC_OCR_METHODS_AND_METRICS.md) | Phương pháp OCR và metric hiện hành |
+| [FIVE_DOC_EVALUATION.md](FIVE_DOC_EVALUATION.md) | Demo Gate, Production Gate và protocol đánh giá |
 | [DATA_SECURITY.md](DATA_SECURITY.md) | PII, storage, provenance và boundary |
-| [MENTOR_4_DAY_PROGRESS_REPORT.md](MENTOR_4_DAY_PROGRESS_REPORT.md) | Báo cáo lịch sử — corpus held-out đã retire |
 
 ## Kiến trúc và workflow
 

@@ -43,8 +43,8 @@ nhỏ.
 
 - `SourceFormat` chọn parser kỹ thuật: PLAIN_TEXT, IMAGE, PDF_TEXT, PDF_SCAN,
   DOCX, XLSX, PPTX, LEGACY_DOC, LEGACY_XLS hoặc UNKNOWN.
-- `DocumentType` chọn extractor nghiệp vụ trong sáu họ active: CV, IELTS,
-  probation contract, leave, overtime và CCCD mặt trước.
+- `DocumentType` chọn extractor nghiệp vụ trong năm họ active: CV, IELTS,
+  probation contract, leave và overtime.
 - `WorkflowType` là context quy trình do Camunda điều phối.
 
 Format detection không suy ra `DocumentType`. `DocumentType` không tự quyết
@@ -76,7 +76,7 @@ DOCX -> safety -> native OOXML -> CanonicalDocument
      -> AUTO_CONTINUE | MANUAL_REVIEW | REJECT_UNSUPPORTED
 ```
 
-Registry mặc định chứa đúng sáu template versioned của M5. Pipeline
+Registry mặc định chứa đúng năm template versioned của M5. Pipeline
 classifier/extractor generic vẫn tồn tại để tương thích, nhưng endpoint
 `/api/documents/process` không dùng nó làm fallback cho tài liệu ngoài closed set.
 Quyết định này được ghi tại
@@ -88,7 +88,7 @@ candidate, confidence, rule version và source-location evidence. Accuracy
 production phải qua Ground Truth/promotion gate.
 
 `FieldExtractorRegistry` map `DocumentType` sang extractor nghiệp vụ. M5 có
-template/parser review-first cho CV, IELTS, probation contract, leave, overtime và CCCD mặt trước. Field giữ
+template/parser review-first cho CV, IELTS, probation contract, leave và overtime. Field giữ
 value, confidence, sensitivity, extractor name/version và page/block hoặc
 sheet/cell provenance.
 

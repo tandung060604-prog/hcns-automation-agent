@@ -15,7 +15,7 @@ from synthetic_fixtures import (
     scanned_pdf_bytes,
     synthetic_text_pdf_bytes,
 )
-from test_template_first import docx_bytes, ielts_lines, leave_lines
+from test_template_first import docx_bytes, ielts_lines, leave_lines, overtime_lines
 
 import hcns_agent.templates.service as template_service
 from hcns_agent.adapters.mock_ocr import DeterministicMockOcrEngine
@@ -122,7 +122,6 @@ def test_template_endpoints_process_docx_without_ocr(tmp_path: Path) -> None:
             "leave-request-v1",
             "overtime-request-v1",
             "probation-contract-v2",
-            "vietnam-citizen-id-front-v1",
         ]
 
         boundary = "synthetic-template-boundary"
@@ -146,7 +145,7 @@ def test_template_endpoints_process_docx_without_ocr(tmp_path: Path) -> None:
         assert response.status == 200
         assert result["status"] == "SUCCESS"
         assert result["templateId"] == "leave-request-v1"
-        assert result["quality"]["recommendedAction"] == "AUTO_CONTINUE"
+        assert result["quality"]["recommendedAction"] == "MANUAL_REVIEW"
         assert result["processing"]["timingsMs"]["ocr"] == 0
         reference = Path(result["camundaVariables"]["extractedDataReference"])
         assert (tmp_path / reference).is_file()
@@ -171,7 +170,7 @@ def test_template_endpoints_process_docx_without_ocr(tmp_path: Path) -> None:
                 "templateId": "leave-request-v1",
                 "templateVersion": "1.0",
                 "status": "SUCCESS",
-                "recommendedAction": "AUTO_CONTINUE",
+                "recommendedAction": "MANUAL_REVIEW",
                 "confidence": 1.0,
                 "sourceFormat": "DOCX",
                 "usesOcr": False,
@@ -398,7 +397,7 @@ def test_health_exposes_active_template_runtime_without_document_data(
         assert upload["templateOcrBackend"] == "easyocr"
         assert upload["templateOcrProfile"] == "easyocr/vi-greedy"
         assert upload["backendAvailable"] is True
-        assert len(upload["pipelines"]) == 6
+        assert len(upload["pipelines"]) == 5
         assert set(upload["pipelines"][0]) == {
             "documentType",
             "templateId",
@@ -540,7 +539,7 @@ def test_camunda_start_accepts_contract_cv_and_ielts_with_opaque_variables(
         thread.join(timeout=5)
 
 
-def test_camunda_start_rejects_unsupported_type_and_private_root_mismatch(
+def test_camunda_start_rejects_paused_identity_type_and_private_root_mismatch(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -549,7 +548,7 @@ def test_camunda_start_rejects_unsupported_type_and_private_root_mismatch(
     monkeypatch.setattr(
         DashboardHandler.user_ocr,
         "template_result",
-        lambda _: {"documentType": "CITIZEN_ID"},
+        lambda _: {"documentType": "IDENTITY_CARD"},
     )
     monkeypatch.setattr(
         DashboardHandler.user_ocr,
@@ -809,7 +808,10 @@ def test_template_endpoint_rejects_unsupported_extension_separately(
 def test_template_endpoint_accepts_ielts_image_with_local_ocr(
     tmp_path: Path,
 ) -> None:
-    ocr = DeterministicMockOcrEngine(text="\n".join(ielts_lines()), confidence=0.94)
+    ocr = DeterministicMockOcrEngine(
+        text="\n".join([*ielts_lines(), "Date of bith", "Nationality"]),
+        confidence=0.94,
+    )
     configure_handler(
         tmp_path,
         TemplateProcessingService(
@@ -842,6 +844,7 @@ def test_template_endpoint_accepts_ielts_image_with_local_ocr(
         result = json.loads(response.read().decode("utf-8"))
         assert response.status == 200
         assert result["templateId"] == "ielts-certificate-v2"
+        assert result["documentType"] == "CERTIFICATE"
         assert result["processing"]["sourceFormat"] == "IMAGE"
         assert result["processing"]["usesOcr"] is True
         assert result["processing"]["timingSchemaVersion"] == "hcns-stage-timing/1.0.0"
@@ -870,6 +873,197 @@ def test_template_endpoint_accepts_ielts_image_with_local_ocr(
         assert set(performance) == {"schemaVersion", "timingsMs"}
         assert "Candidate name" not in json.dumps(performance)
         assert result["quality"]["recommendedAction"] == "MANUAL_REVIEW"
+    finally:
+        connection.close()
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+
+
+def test_five_type_demo_gate_processes_submits_and_serves_ten_cases(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ocr = DeterministicMockOcrEngine(text="\n".join(ielts_lines()), confidence=0.94)
+    configure_handler(
+        tmp_path,
+        TemplateProcessingService(
+            intake=build_default_intake(ocr),
+            registry=build_default_template_registry(),
+            ocr_engine=ocr,
+        ),
+    )
+    monkeypatch.setenv("HCNS_CAMUNDA_PRIVATE_ROOT", str(tmp_path))
+    process_ids = iter(f"process-{index}" for index in range(10))
+
+    def fake_post(url: str, payload: dict[str, object]) -> object:
+        if url.endswith("/process-definition/key/hr_document_agent_mvp_v2/start"):
+            return {"id": next(process_ids)}
+        return None
+
+    def fake_get(url: str) -> object:
+        if "task?processInstanceId=" in url and url.endswith("&taskDefinitionKey=Submit"):
+            return [{"id": "submit"}]
+        if "task?processInstanceId=" in url:
+            return [{"id": "hr", "taskDefinitionKey": "HRReview"}]
+        raise AssertionError(url)
+
+    monkeypatch.setattr(dashboard_api, "_camunda_post", fake_post)
+    monkeypatch.setattr(dashboard_api, "_camunda_get", fake_get)
+    cv_lines = ["CURRICULUM VITAE", "Kinh nghiem: Synthetic", "Ky nang: Python"]
+    contract_lines = [
+        "HOP DONG THU VIEC",
+        "THOI GIAN THU VIEC: 60 ngay",
+        "MUC LUONG: 10000000",
+    ]
+    leave_pdf_lines = [
+        "DON XIN NGHI PHEP",
+        "Ly do xin nghi phep: Synthetic",
+        "Toi da ban giao cong viec cho: Synthetic",
+    ]
+    overtime_pdf_lines = [
+        "DON XIN TANG CA",
+        "Thoi gian de nghi: Synthetic",
+        "Noi dung cong viec: Synthetic",
+    ]
+    documents = [
+        ("leave.docx", docx_bytes(leave_lines()), "LEAVE_REQUEST"),
+        ("leave.pdf", synthetic_text_pdf_bytes(leave_pdf_lines), "LEAVE_REQUEST"),
+        ("overtime.docx", docx_bytes(overtime_lines()), "OVERTIME_REQUEST"),
+        ("overtime.pdf", synthetic_text_pdf_bytes(overtime_pdf_lines), "OVERTIME_REQUEST"),
+        ("cv.docx", docx_bytes(cv_lines), "CV"),
+        ("cv.pdf", synthetic_text_pdf_bytes(cv_lines), "CV"),
+        ("contract.docx", docx_bytes(contract_lines), "EMPLOYMENT_CONTRACT"),
+        ("contract.pdf", synthetic_text_pdf_bytes(contract_lines), "EMPLOYMENT_CONTRACT"),
+        ("ielts.jpg", administrative_jpeg_bytes(), "CERTIFICATE"),
+        ("ielts.png", administrative_image_bytes(), "CERTIFICATE"),
+    ]
+    server = ThreadingHTTPServer(("127.0.0.1", 0), DashboardHandler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    connection = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=10)
+    try:
+        counters = {"processed": 0, "classified": 0, "submitted": 0, "source": 0, "preview": 0}
+        for index, (filename, content, expected_type) in enumerate(documents):
+            boundary = f"five-type-gate-{index}"
+            upload = _multipart_payload(boundary, filename, content)
+            connection.request(
+                "POST",
+                "/api/documents/process",
+                body=upload,
+                headers={
+                    "Content-Type": f"multipart/form-data; boundary={boundary}",
+                    "Content-Length": str(len(upload)),
+                },
+            )
+            response = connection.getresponse()
+            result = json.loads(response.read().decode("utf-8"))
+            assert response.status == 200, (filename, result)
+            counters["processed"] += 1
+            assert result["documentType"] == expected_type
+            assert result["quality"]["recommendedAction"] == "MANUAL_REVIEW"
+            assert result["camundaVariables"]["recommendedAction"] == "MANUAL_REVIEW"
+            counters["classified"] += 1
+            document_id = result["data"]["documentId"]
+
+            body = json.dumps({"documentId": document_id})
+            connection.request(
+                "POST",
+                "/api/camunda/start",
+                body=body,
+                headers={"Content-Type": "application/json"},
+            )
+            response = connection.getresponse()
+            submitted = json.loads(response.read().decode("utf-8"))
+            assert response.status == 200, submitted
+            assert submitted["status"] == "SUBMITTED"
+            assert submitted["hrQueueReady"] is True
+            counters["submitted"] += 1
+
+            connection.request("GET", f"/api/documents/source?id={document_id}")
+            response = connection.getresponse()
+            response.read()
+            assert response.status == 200
+            counters["source"] += 1
+
+            connection.request("GET", f"/api/documents/preview?id={document_id}")
+            response = connection.getresponse()
+            response.read()
+            if filename.endswith(".docx"):
+                assert response.status == 415
+            else:
+                assert response.status == 200
+                counters["preview"] += 1
+
+        assert counters == {
+            "processed": 10,
+            "classified": 10,
+            "submitted": 10,
+            "source": 10,
+            "preview": 6,
+        }
+    finally:
+        connection.close()
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+
+
+def test_paused_identity_document_and_routes_are_not_available(tmp_path: Path) -> None:
+    ocr = DeterministicMockOcrEngine(
+        text="\n".join(
+            [
+                "CAN CUOC CONG DAN",
+                "HO VA TEN: SYNTHETIC USER",
+                "DATE OF BIRTH: 01/01/2000",
+                "NATIONALITY: SYNTHETIC",
+            ]
+        ),
+        confidence=0.94,
+    )
+    configure_handler(
+        tmp_path,
+        TemplateProcessingService(
+            intake=build_default_intake(ocr),
+            registry=build_default_template_registry(),
+            ocr_engine=ocr,
+        ),
+    )
+    DashboardHandler.cccd_heldout_root = tmp_path
+    server = ThreadingHTTPServer(("127.0.0.1", 0), DashboardHandler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    connection = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=10)
+    try:
+        boundary = "paused-identity-boundary"
+        upload = _multipart_payload(
+            boundary,
+            "paused-identity.png",
+            administrative_image_bytes(),
+        )
+        connection.request(
+            "POST",
+            "/api/documents/process",
+            body=upload,
+            headers={
+                "Content-Type": f"multipart/form-data; boundary={boundary}",
+                "Content-Length": str(len(upload)),
+            },
+        )
+        response = connection.getresponse()
+        result = json.loads(response.read().decode("utf-8"))
+        assert response.status == 422
+        assert result["status"] == "REJECT_UNSUPPORTED"
+        assert not list((tmp_path / "user_uploads" / "sessions").glob("*"))
+
+        for path in (
+            "/cccd-heldout/review/summary",
+            f"/user/identity-card?id={uuid.uuid4()}",
+        ):
+            connection.request("GET", path)
+            response = connection.getresponse()
+            assert response.status == 404
+            assert json.loads(response.read().decode("utf-8")) == {"error": "Not found"}
     finally:
         connection.close()
         server.shutdown()

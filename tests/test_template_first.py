@@ -411,7 +411,7 @@ def process(lines: list[str], filename: str = "opaque-upload.docx") -> dict[str,
     ).public_dict()
 
 
-def test_registry_lists_six_approved_templates() -> None:
+def test_registry_keeps_six_compatibility_templates() -> None:
     templates = build_default_template_processing_service().list_templates()
 
     assert [template["templateId"] for template in templates] == [
